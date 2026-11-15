@@ -100,7 +100,9 @@ def main() -> None:
     for size in ANY_SIZES:
         image = master.resize((size, size), Image.Resampling.LANCZOS)
         save_png(image, ICONS / f"icon-{size}x{size}.png")
-    save_png(master.resize((180, 180), Image.Resampling.LANCZOS), ICONS / "apple-touch-icon.png")
+    apple = master.resize((180, 180), Image.Resampling.LANCZOS)
+    save_png(apple, ICONS / "apple-touch-icon.png")
+    save_png(apple, PUBLIC / "apple-touch-icon.png")
     save_png(master.resize((32, 32), Image.Resampling.LANCZOS), ICONS / "favicon-32x32.png")
     save_png(master.resize((16, 16), Image.Resampling.LANCZOS), ICONS / "favicon-16x16.png")
     for size in MASKABLE_SIZES:
