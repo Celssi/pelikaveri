@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
-import { answerRulesQuestion, claudeConfigured } from '@/lib/claude';
+import {
+  answerRulesQuestion,
+  claudeConfigured,
+  searchTermsFor,
+} from '@/lib/claude';
 import {
   addMessage,
   clearMessages,
@@ -74,8 +78,21 @@ export async function POST(
     text,
     authorEmail: auth.email,
   });
-  const chunks = await listChunks(id);
-  const excerpts = searchChunks(text, chunks);
+  const conversation = history.map(message => ({
+    speaker: message.speaker,
+    text: message.text,
+  }));
+  // Search terms let a Finnish question find English rule text. If Claude
+  // cannot give them, the question's own words are still searched.
+  const [chunks, terms] = await Promise.all([
+    listChunks(id),
+    searchTermsFor({
+      gameName: game.name,
+      history: conversation,
+      question: text,
+    }).catch(() => []),
+  ]);
+  const excerpts = searchChunks(text, chunks, 8, terms);
   const pages = [...new Set(excerpts.map(chunk => chunk.page))];
   const sources = [
     ...new Set(
@@ -85,10 +102,7 @@ export async function POST(
   try {
     const answer = await answerRulesQuestion({
       gameName: game.name,
-      history: history.map(message => ({
-        speaker: message.speaker,
-        text: message.text,
-      })),
+      history: conversation,
       question: text,
       excerpts,
     });

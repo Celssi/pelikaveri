@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { ScoredChunk } from '@/lib/retrieve';
+import { parseSearchTerms } from '@/lib/searchTerms';
 
 const SYSTEM = `Olet Pelikaveri. Vastaat lautapelin sääntökysymyksiin suomeksi, selkeästi ja käytännöllisesti.
 Käytä vain annettuja sääntöotteita ja aiempaa keskustelua. Jos otteet eivät kata kysymystä, sano se suoraan.
@@ -8,6 +9,53 @@ Mainitse sääntökirja ja sivu, kun viittaat sääntöön, muodossa Perussään
 
 export function claudeConfigured() {
   return Boolean(process.env.ANTHROPIC_API_KEY);
+}
+
+const TERMS_SYSTEM = `You turn a board game rules question into search terms for finding the right passages in the game's rulebooks. The rulebooks may be written in English or Finnish, whatever language the question is in.
+Reply with search terms only, one per line, with no numbering or explanations.
+Give 8 to 20 terms: the game's own rule vocabulary in English and in Finnish (basic forms), close synonyms, and the rule concepts an answer would mention, such as phase or card type names.
+Use the earlier conversation to understand short follow-up questions.`;
+
+/**
+ * Rewrites a question as search terms in the rulebooks' likely languages,
+ * so a Finnish question still finds passages in an English rulebook.
+ */
+export async function searchTermsFor(input: {
+  gameName: string;
+  history: { speaker: 'user' | 'assistant'; text: string }[];
+  question: string;
+}) {
+  const client = new Anthropic();
+  const recent = input.history
+    .slice(-4)
+    .map(
+      message =>
+        `${message.speaker === 'user' ? 'Kysyjä' : 'Pelikaveri'}: ${message.text.slice(0, 400)}`
+    )
+    .join('\n');
+  const params = {
+    model: process.env.CLAUDE_CHAT_MODEL || 'claude-opus-5-5',
+    max_tokens: 2000,
+    system: TERMS_SYSTEM,
+    // Finding search terms is light work, so keep thinking short and quick.
+    // The installed SDK predates `output_config` in its types; the API takes it.
+    output_config: { effort: 'low' },
+    messages: [
+      {
+        role: 'user' as const,
+        content: `Peli: ${input.gameName}\n\nAiempi keskustelu:\n${recent || '(ei)'}\n\nKysymys:\n${input.question}`,
+      },
+    ],
+  };
+  const response = await client.messages.create(
+    params as Anthropic.MessageCreateParamsNonStreaming
+  );
+  if (response.stop_reason === 'refusal') return [];
+  const text = response.content
+    .filter(block => block.type === 'text')
+    .map(block => block.text)
+    .join('\n');
+  return parseSearchTerms(text);
 }
 
 export async function answerRulesQuestion(input: {
@@ -29,7 +77,8 @@ export async function answerRulesQuestion(input: {
   }));
   const response = await client.messages.create({
     model: process.env.CLAUDE_CHAT_MODEL || 'claude-opus-5-5',
-    max_tokens: 1800,
+    // Thinking shares this limit, so leave room for a full answer.
+    max_tokens: 16000,
     system: SYSTEM,
     messages: [
       ...history,
