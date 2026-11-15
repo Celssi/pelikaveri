@@ -39,7 +39,9 @@ export function QuestionComposer({
         if (canSend) onAsk();
       }}
     >
-      <Box flex="1" minW={0} py={1}>
+      {/* One line of text is exactly as tall as the send button, so the
+          button sits centred on it and stays at the bottom as text grows. */}
+      <Box flex="1" minW={0}>
         <Textarea
           value={value}
           onChange={event => onChange(event.target.value)}
@@ -47,15 +49,17 @@ export function QuestionComposer({
           aria-label="Kysymys"
           disabled={disabled}
           rows={1}
-          minH="40px"
+          display="block"
+          h="auto"
+          minH="44px"
           maxH="160px"
-          p={0}
-          pt={2}
+          px={0}
+          py="11px"
           resize="none"
           borderWidth={0}
           bg="transparent"
           fontSize="md"
-          lineHeight="short"
+          lineHeight="22px"
           css={{ fieldSizing: 'content' }}
           _focusVisible={{ outline: 'none', boxShadow: 'none' }}
           onKeyDown={event => {
