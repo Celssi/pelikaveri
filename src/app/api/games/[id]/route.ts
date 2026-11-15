@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
-import { getGame, listMessages, listPdfs } from '@/lib/games';
+import { getGame, listMessages, listPdfs, publicPdf } from '@/lib/games';
 import { recoverStuckGame } from '@/lib/ingest';
 
 export async function GET(
@@ -29,12 +29,6 @@ export async function GET(
         : null,
     },
     messages,
-    pdfs: pdfs.map(pdf => ({
-      id: pdf.id,
-      name: pdf.name,
-      pageCount: pdf.pageCount,
-      status: pdf.status,
-      error: pdf.error,
-    })),
+    pdfs: pdfs.map(publicPdf),
   });
 }

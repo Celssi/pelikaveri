@@ -3,7 +3,32 @@
  * rule books instead of search excerpts, and finds the pages an answer cites.
  */
 
-type Chunk = { page: number; source: string; text: string };
+type Chunk = { page: number; source: string; text: string; pdfId?: string };
+
+type Book = {
+  id: string;
+  name: string;
+  role: 'base' | 'expansion';
+  active: boolean;
+};
+
+/**
+ * Splits chunks into base rules and the expansions in use; switched-off
+ * expansions are left out. Older chunks are matched to books by name, and a
+ * chunk whose book is unknown counts as base rules.
+ */
+export function splitByRole<T extends Chunk>(chunks: T[], books: Book[]) {
+  const byId = new Map(books.map(book => [book.id, book]));
+  const byName = new Map(books.map(book => [book.name, book]));
+  const base: T[] = [];
+  const expansions: T[] = [];
+  for (const chunk of chunks) {
+    const book = chunk.pdfId ? byId.get(chunk.pdfId) : byName.get(chunk.source);
+    if (book?.role !== 'expansion') base.push(chunk);
+    else if (book.active) expansions.push(chunk);
+  }
+  return { base, expansions };
+}
 
 export type BookPage = { source: string; page: number; text: string };
 
@@ -48,8 +73,7 @@ function escapeXml(value: string) {
  * Writes all books as one text with page tags. A page that repeats one
  * already included, like a guide reprinted in a compilation, is left out.
  */
-export function buildLibrary(pages: BookPage[]) {
-  const seen = new Set<string>();
+export function buildLibrary(pages: BookPage[], seen = new Set<string>()) {
   const books = new Map<string, string[]>();
   for (const page of pages) {
     const key = page.text.toLowerCase().replace(/\s+/g, ' ').trim();

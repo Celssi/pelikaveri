@@ -34,6 +34,8 @@ export type GameRecord = {
   ingest: IngestState | null;
 };
 
+export type BookRole = 'base' | 'expansion';
+
 export type RulePdf = {
   id: string;
   name: string;
@@ -41,7 +43,23 @@ export type RulePdf = {
   pageCount: number;
   status: GameStatus;
   error: string | null;
+  /** Base rules are always used; expansions only while switched on. */
+  role: BookRole;
+  active: boolean;
 };
+
+/** What the app is shown of a rule book. */
+export function publicPdf(pdf: RulePdf) {
+  return {
+    id: pdf.id,
+    name: pdf.name,
+    pageCount: pdf.pageCount,
+    status: pdf.status,
+    error: pdf.error,
+    role: pdf.role,
+    active: pdf.active,
+  };
+}
 
 export type ChatMessage = {
   id: string;
@@ -317,9 +335,21 @@ function pdfs(gameId: string) {
   return games().doc(gameId).collection('pdfs');
 }
 
-function toPdf(doc: QueryDocumentSnapshot): RulePdf {
+/**
+ * Books saved before roles existed: the first one is the base rules and
+ * the rest are expansions, all in use.
+ */
+function toPdf(doc: QueryDocumentSnapshot, index = 1): RulePdf {
   const data = doc.data();
+  const role: BookRole =
+    data.role === 'base' || data.role === 'expansion'
+      ? data.role
+      : index === 0
+        ? 'base'
+        : 'expansion';
   return {
+    role,
+    active: role === 'base' || data.active !== false,
     id: doc.id,
     name: String(data.name ?? 'Säännöt'),
     gcsPath: String(data.gcsPath ?? ''),
@@ -358,9 +388,21 @@ export async function listPdfs(gameId: string): Promise<RulePdf[]> {
         { merge: true }
       );
     const created = await pdfs(gameId).doc('legacy').get();
-    return created.exists ? [toPdf(created as QueryDocumentSnapshot)] : [];
+    return created.exists ? [toPdf(created as QueryDocumentSnapshot, 0)] : [];
   }
-  return snap.docs.map((doc: QueryDocumentSnapshot) => toPdf(doc));
+  return snap.docs.map((doc: QueryDocumentSnapshot, index: number) =>
+    toPdf(doc, index)
+  );
+}
+
+export async function updatePdfSettings(
+  gameId: string,
+  pdfId: string,
+  settings: { role?: BookRole; active?: boolean }
+) {
+  const patch: Record<string, unknown> = { ...settings };
+  if (settings.role === 'base') patch.active = true;
+  await pdfs(gameId).doc(pdfId).set(patch, { merge: true });
 }
 
 export async function createPdf(gameId: string, name: string) {
@@ -376,6 +418,8 @@ export async function createPdf(gameId: string, name: string) {
     pageCount: 0,
     status: 'uploading',
     error: null,
+    role: existing.size === 0 ? 'base' : 'expansion',
+    active: true,
     createdAt: FieldValue.serverTimestamp(),
   });
   return { id: ref.id, gcsPath, name: cleanPdfName(name) };

@@ -11,7 +11,11 @@ import { useReading } from '@/lib/useReading';
 import { AppShell } from '@/components/AppShell';
 import { ChatThread, type ChatMessage } from '@/components/ChatThread';
 import { QuestionComposer } from '@/components/QuestionComposer';
-import { RulesBooks, type RulePdf } from '@/components/RulesBooks';
+import {
+  RulesBooks,
+  type BookSettings,
+  type RulePdf,
+} from '@/components/RulesBooks';
 import LoginPage from '@/components/LoginPage';
 import { Alert } from '@/components/ui/alert';
 import { GameLoading, GameNotices, RulesButton } from '@/components/GameParts';
@@ -148,6 +152,38 @@ export default function GamePage({ id }: { id: string }) {
     );
   };
 
+  const changeBook = (pdf: RulePdf, settings: BookSettings) => {
+    // Show the choice at once; the saved list replaces it when it returns.
+    setPdfs(current =>
+      current.map(item =>
+        item.id === pdf.id
+          ? {
+              ...item,
+              ...settings,
+              active:
+                settings.role === 'base'
+                  ? true
+                  : (settings.active ?? item.active),
+            }
+          : item
+      )
+    );
+    epoch.current += 1;
+    void api<{ pdfs: RulePdf[] }>(`/api/games/${id}/pdfs/${pdf.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(settings),
+    })
+      .then(data => setPdfs(data.pdfs))
+      .catch(err => {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Kirjan asetuksen tallennus epäonnistui'
+        );
+        void load().catch(() => undefined);
+      });
+  };
+
   const resetChat = () => {
     if (!window.confirm('Nollataanko keskustelu? Sääntökirjat säilyvät.')) {
       return;
@@ -266,6 +302,7 @@ export default function GamePage({ id }: { id: string }) {
         onOpenChange={setRulesOpen}
         onAdd={list => void addPdfs(list)}
         onRemove={removePdf}
+        onChange={changeBook}
         onReprocess={reprocess}
       />
     </AppShell>

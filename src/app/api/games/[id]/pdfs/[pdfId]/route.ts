@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
-import { deletePdfDoc, getGame, getPdf } from '@/lib/games';
+import {
+  deletePdfDoc,
+  getGame,
+  getPdf,
+  listPdfs,
+  publicPdf,
+  updatePdfSettings,
+} from '@/lib/games';
 import { dropBookChunks } from '@/lib/ingest';
 import { deletePdfFile, pdfSize, pdfStream } from '@/lib/storage';
 import { parseByteRange } from '@/lib/byteRange';
@@ -43,6 +50,40 @@ export async function GET(
     status: range ? 206 : 200,
     headers,
   });
+}
+
+/**
+ * Changes a book's role or whether it is used. Body: `{ role?: 'base' |
+ * 'expansion', active?: boolean }`. Base rules are always in use.
+ */
+export async function PATCH(
+  request: NextRequest,
+  context: { params: Promise<{ id: string; pdfId: string }> }
+) {
+  const auth = await requireAllowedUser(request);
+  if ('error' in auth && auth.error) return auth.error;
+  const { id, pdfId } = await context.params;
+  const pdf = await getPdf(id, pdfId);
+  if (!pdf) {
+    return NextResponse.json(
+      { error: 'Sääntökirjaa ei löydy' },
+      { status: 404 }
+    );
+  }
+  const body = (await request.json().catch(() => ({}))) as {
+    role?: unknown;
+    active?: unknown;
+  };
+  const settings: { role?: 'base' | 'expansion'; active?: boolean } = {};
+  if (body.role === 'base' || body.role === 'expansion')
+    settings.role = body.role;
+  if (typeof body.active === 'boolean') settings.active = body.active;
+  if (Object.keys(settings).length === 0) {
+    return NextResponse.json({ error: 'Virheellinen pyyntö' }, { status: 400 });
+  }
+  await updatePdfSettings(id, pdfId, settings);
+  const pdfs = await listPdfs(id);
+  return NextResponse.json({ pdfs: pdfs.map(publicPdf) });
 }
 
 export async function DELETE(

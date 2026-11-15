@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chunkPages } from './pdf.ts';
-import { buildLibrary, citedSources, pagesFromChunks } from './bookText.ts';
+import {
+  buildLibrary,
+  citedSources,
+  pagesFromChunks,
+  splitByRole,
+} from './bookText.ts';
 
 test('long pages are joined back without the repeated overlap', () => {
   const page = Array.from(
@@ -78,4 +83,42 @@ test('reads every page of a cited page list', () => {
     citedSources(answer, ['Compilation']).pages,
     [5, 13, 21, 48, 55]
   );
+});
+
+test('splits base rules from expansions in use', () => {
+  const books = [
+    { id: 'b', name: 'Base', role: 'base' as const, active: true },
+    { id: 'x', name: 'Exp On', role: 'expansion' as const, active: true },
+    { id: 'y', name: 'Exp Off', role: 'expansion' as const, active: false },
+  ];
+  const { base, expansions } = splitByRole(
+    [
+      { pdfId: 'b', source: 'Base', page: 1, text: 'b1' },
+      { pdfId: '', source: 'Exp On', page: 1, text: 'x1' },
+      { pdfId: 'y', source: 'Exp Off', page: 1, text: 'y1' },
+      { pdfId: '', source: 'Unknown', page: 1, text: 'u1' },
+    ],
+    books
+  );
+  assert.deepEqual(
+    base.map(chunk => chunk.text),
+    ['b1', 'u1']
+  );
+  assert.deepEqual(
+    expansions.map(chunk => chunk.text),
+    ['x1']
+  );
+});
+
+test('an expansion page that repeats a base page is not sent twice', () => {
+  const seen = new Set<string>();
+  buildLibrary([{ source: 'Base', page: 1, text: 'Same rule.' }], seen);
+  const expansion = buildLibrary(
+    [
+      { source: 'Exp', page: 4, text: 'Same rule.' },
+      { source: 'Exp', page: 5, text: 'New rule.' },
+    ],
+    seen
+  );
+  assert.equal(expansion.text.match(/<page /g)?.length, 1);
 });

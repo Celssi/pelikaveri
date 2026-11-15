@@ -8,7 +8,8 @@ Mainitse sääntökirja ja sivu, kun viittaat sääntöön, muodossa Perussään
 Älä keksi sääntöjä. Älä käytä ajatusviivaa tai en-viivaa.`;
 
 const BOOKS_SYSTEM = `Olet Pelikaveri. Vastaat lautapelin sääntökysymyksiin suomeksi, selkeästi ja käytännöllisesti.
-Alla on pelin sääntökirjojen koko teksti. Jokainen kirja on <book>-tagissa ja jokainen sivu <page number>-tagissa.
+Alla on pelin perussääntöjen ja tässä pelissä käytössä olevien lisäosien koko teksti. Jokainen kirja on <book>-tagissa ja jokainen sivu <page number>-tagissa. Isoista lisäosista kysymyksen mukana voi tulla vain otteita.
+Lisäosat, joita ei ole annettu, eivät ole tässä pelissä käytössä.
 Vastaa vain näiden sääntöjen ja aiemman keskustelun perusteella. Jos säännöt eivät kerro asiaa, sano se suoraan. Älä keksi sääntöjä.
 Ota huomioon myös poikkeukset, määritelmät ja tarkennukset muualta kirjoista, jos ne vaikuttavat vastaukseen.
 Mainitse kirjan nimi ja sivu aina, kun nojaat sääntöön, täsmälleen muodossa Kirjan nimi s. 12. Käytä kirjan nimenä book-tagin name-arvoa ja sivuna page-tagin numeroa.
@@ -41,28 +42,44 @@ function answerText(response: Anthropic.Message, fallback: string) {
  */
 export async function answerFromBooks(input: {
   gameName: string;
+  /** Base rules, cached on their own so expansion changes keep this cache. */
   library: string;
+  /** Expansions in use, sent whole. */
+  expansions?: string;
+  /** Excerpts from expansions too large to send whole. */
+  excerpts?: ScoredChunk[];
   history: { speaker: 'user' | 'assistant'; text: string }[];
   question: string;
 }) {
   const client = new Anthropic();
+  const system: Anthropic.TextBlockParam[] = [
+    { type: 'text', text: BOOKS_SYSTEM },
+    {
+      type: 'text',
+      text: input.library,
+      cache_control: { type: 'ephemeral', ttl: '1h' },
+    },
+  ];
+  if (input.expansions) {
+    system.push({
+      type: 'text',
+      text: input.expansions,
+      cache_control: { type: 'ephemeral', ttl: '1h' },
+    });
+  }
+  const excerpts = (input.excerpts ?? [])
+    .map(chunk => `[${chunk.source} s. ${chunk.page}]\n${chunk.text}`)
+    .join('\n\n');
   const response = await client.messages.create({
     model: process.env.CLAUDE_CHAT_MODEL || 'claude-opus-5-5',
     // Thinking shares this limit, so leave room for a full answer.
     max_tokens: 16000,
-    system: [
-      { type: 'text', text: BOOKS_SYSTEM },
-      {
-        type: 'text',
-        text: input.library,
-        cache_control: { type: 'ephemeral', ttl: '1h' },
-      },
-    ],
+    system,
     messages: [
       ...conversation(input.history),
       {
         role: 'user',
-        content: `Peli: ${input.gameName}\n\nKysymys:\n${input.question}`,
+        content: `Peli: ${input.gameName}\n\n${excerpts ? `Lisäosien otteet:\n${excerpts}\n\n` : ''}Kysymys:\n${input.question}`,
       },
     ],
   });

@@ -5,14 +5,12 @@ import {
   Button,
   CloseButton,
   Drawer,
-  Flex,
-  IconButton,
   Portal,
   Text,
   VStack,
 } from '@chakra-ui/react';
-import { ChevronRight, FileText, RefreshCw, Trash2 } from 'lucide-react';
-import Link from 'next/link';
+import { RefreshCw } from 'lucide-react';
+import { BookRow } from '@/components/BookRow';
 import { PdfPicker } from '@/components/PdfPicker';
 
 export type RulePdf = {
@@ -21,16 +19,11 @@ export type RulePdf = {
   pageCount: number;
   status: string;
   error: string | null;
+  role: 'base' | 'expansion';
+  active: boolean;
 };
 
-function pdfStatus(pdf: RulePdf) {
-  if (pdf.error) return pdf.error;
-  if (pdf.status === 'ready') {
-    return pdf.pageCount === 1 ? '1 sivu' : `${pdf.pageCount} sivua`;
-  }
-  if (pdf.status === 'processing') return 'Luetaan';
-  return 'Odottaa';
-}
+export type BookSettings = { role?: RulePdf['role']; active?: boolean };
 
 export function RulesBooks({
   gameId,
@@ -41,6 +34,7 @@ export function RulesBooks({
   onOpenChange,
   onAdd,
   onRemove,
+  onChange,
   onReprocess,
 }: {
   gameId: string;
@@ -51,6 +45,7 @@ export function RulesBooks({
   onOpenChange: (open: boolean) => void;
   onAdd: (files: File[]) => void;
   onRemove: (pdf: RulePdf) => void;
+  onChange: (pdf: RulePdf, settings: BookSettings) => void;
   onReprocess: () => void;
 }) {
   return (
@@ -74,8 +69,8 @@ export function RulesBooks({
               <Box>
                 <Drawer.Title>Sääntökirjat</Drawer.Title>
                 <Drawer.Description fontSize="sm" color="fg.muted" mt={1}>
-                  Vastaukset haetaan näistä PDF-tiedostoista. Avaa kirja
-                  lukeaksesi sitä.
+                  Perussäännöt ovat aina mukana. Valitse, mitkä lisäosat ovat
+                  käytössä tässä pelissä. Avaa kirja lukeaksesi sitä.
                 </Drawer.Description>
               </Box>
             </Drawer.Header>
@@ -94,79 +89,15 @@ export function RulesBooks({
                     overflow="hidden"
                   >
                     {pdfs.map((pdf, index) => (
-                      <Flex
+                      <BookRow
                         key={pdf.id}
-                        align="center"
-                        gap={1}
-                        ps={0}
-                        pe={1}
-                        py={1}
-                        borderTopWidth={index === 0 ? 0 : '1px'}
-                        borderColor="line"
-                      >
-                        <Flex
-                          asChild
-                          flex="1"
-                          minW={0}
-                          align="center"
-                          gap={3}
-                          ps={4}
-                          py={2}
-                          minH="56px"
-                          borderRadius="xl"
-                          _hover={{ bg: 'bg.wash' }}
-                        >
-                          <Link
-                            href={`/games/${gameId}/pdfs/${pdf.id}`}
-                            aria-label={`Lue ${pdf.name}`}
-                          >
-                            <Flex
-                              align="center"
-                              justify="center"
-                              boxSize="36px"
-                              borderRadius="lg"
-                              bg="accent.subtle"
-                              color="accent.fg"
-                              flexShrink={0}
-                            >
-                              <FileText size={18} />
-                            </Flex>
-                            <Box flex="1" minW={0}>
-                              <Text
-                                fontWeight="medium"
-                                fontSize="sm"
-                                lineClamp={2}
-                                wordBreak="break-word"
-                              >
-                                {pdf.name}
-                              </Text>
-                              <Text
-                                fontSize="xs"
-                                color={pdf.error ? 'fg.error' : 'fg.muted'}
-                              >
-                                {pdfStatus(pdf)}
-                              </Text>
-                            </Box>
-                            <ChevronRight
-                              size={18}
-                              color="var(--chakra-colors-fg-subtle)"
-                              style={{ flexShrink: 0 }}
-                            />
-                          </Link>
-                        </Flex>
-                        <IconButton
-                          variant="ghost"
-                          colorPalette="red"
-                          size="lg"
-                          borderRadius="full"
-                          aria-label={`Poista ${pdf.name}`}
-                          flexShrink={0}
-                          disabled={locked}
-                          onClick={() => onRemove(pdf)}
-                        >
-                          <Trash2 />
-                        </IconButton>
-                      </Flex>
+                        gameId={gameId}
+                        pdf={pdf}
+                        first={index === 0}
+                        locked={locked}
+                        onRemove={onRemove}
+                        onChange={onChange}
+                      />
                     ))}
                   </Box>
                 )}

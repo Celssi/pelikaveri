@@ -4,13 +4,14 @@ import {
   buildLibrary,
   citedSources,
   pagesFromChunks,
+  splitByRole,
 } from '@/lib/bookText';
 import {
   answerFromBooks,
   answerRulesQuestion,
   searchTermsFor,
 } from '@/lib/claude';
-import { listChunks, type RuleChunk } from '@/lib/games';
+import { listChunks, listPdfs, type RuleChunk } from '@/lib/games';
 import { searchChunks } from '@/lib/retrieve';
 
 type Turn = { speaker: 'user' | 'assistant'; text: string };
@@ -54,30 +55,78 @@ async function answerFromSearch(
  * missed by search; larger collections, or a failed whole-book request, use
  * search excerpts instead.
  */
+async function expansionExcerpts(
+  gameName: string,
+  chunks: RuleChunk[],
+  history: Turn[],
+  question: string
+) {
+  const terms = await searchTermsFor({ gameName, history, question }).catch(
+    () => []
+  );
+  return searchChunks(question, chunks, EXCERPTS, terms);
+}
+
+/**
+ * Answers a rules question from the base rules and the expansions switched
+ * on for this game. Books that fit go to Claude whole, so no rule is missed
+ * by search: base rules first, then whole expansions, or excerpts of
+ * expansions too large to add. When even the base rules are too large, or
+ * a whole-book request fails, search excerpts are used instead.
+ */
 export async function answerQuestion(input: {
   gameId: string;
   gameName: string;
   history: Turn[];
   question: string;
 }): Promise<RulesAnswer> {
-  const chunks = await listChunks(input.gameId);
-  const library = buildLibrary(pagesFromChunks(chunks));
-  if (library.text && library.text.length <= FULL_BOOK_CHARS) {
+  const [chunks, pdfs] = await Promise.all([
+    listChunks(input.gameId),
+    listPdfs(input.gameId),
+  ]);
+  const { base, expansions } = splitByRole(chunks, pdfs);
+  const seen = new Set<string>();
+  const baseBooks = buildLibrary(pagesFromChunks(base), seen);
+  const expansionBooks = buildLibrary(pagesFromChunks(expansions), seen);
+  const fitsBase =
+    baseBooks.text.length > 0 && baseBooks.text.length <= FULL_BOOK_CHARS;
+  const fitsAll =
+    baseBooks.text.length + expansionBooks.text.length <= FULL_BOOK_CHARS;
+
+  if (fitsBase) {
     try {
+      const excerpts =
+        fitsAll || expansions.length === 0
+          ? []
+          : await expansionExcerpts(
+              input.gameName,
+              expansions,
+              input.history,
+              input.question
+            );
       const text = await answerFromBooks({
         gameName: input.gameName,
-        library: library.text,
+        library: baseBooks.text,
+        expansions: fitsAll ? expansionBooks.text : undefined,
+        excerpts,
         history: input.history,
         question: input.question,
       });
-      return { text, ...citedSources(text, library.books) };
+      const books = [
+        ...new Set([
+          ...baseBooks.books,
+          ...expansionBooks.books,
+          ...excerpts.map(chunk => chunk.source),
+        ]),
+      ];
+      return { text, ...citedSources(text, books) };
     } catch (error) {
       console.error('Koko kirjan vastaus epäonnistui, käytetään hakua', error);
     }
   }
   return answerFromSearch(
     input.gameName,
-    chunks,
+    [...base, ...expansions],
     input.history,
     input.question
   );

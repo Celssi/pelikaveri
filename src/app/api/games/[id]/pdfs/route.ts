@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
-import { cleanPdfName, createPdf, getGame, listPdfs } from '@/lib/games';
+import {
+  cleanPdfName,
+  createPdf,
+  getGame,
+  listPdfs,
+  publicPdf,
+} from '@/lib/games';
 import { createUploadSession } from '@/lib/storage';
 
 export async function GET(
@@ -16,13 +22,7 @@ export async function GET(
   }
   const pdfs = await listPdfs(id);
   return NextResponse.json({
-    pdfs: pdfs.map(pdf => ({
-      id: pdf.id,
-      name: pdf.name,
-      pageCount: pdf.pageCount,
-      status: pdf.status,
-      error: pdf.error,
-    })),
+    pdfs: pdfs.map(publicPdf),
   });
 }
 
