@@ -15,7 +15,7 @@ steps:
           --build-arg NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=$$NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID \
           --build-arg NEXT_PUBLIC_FIREBASE_APP_ID=$$NEXT_PUBLIC_FIREBASE_APP_ID \
           --build-arg NEXT_PUBLIC_ALLOWED_EMAILS=lauri.mukkala.fi@gmail.com,henna.ahlqvist@gmail.com \
-          -t $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA \
+          -t $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:${_IMAGE_TAG} \
           -f Dockerfile \
           '.'
     id: Build
@@ -30,7 +30,7 @@ steps:
     args:
       - push
       - >-
-        $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA
+        $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:${_IMAGE_TAG}
     id: Push
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
     args:
@@ -39,7 +39,7 @@ steps:
       - $_SERVICE_NAME
       - '--platform=managed'
       - >-
-        --image=$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA
+        --image=$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:${_IMAGE_TAG}
       - '--region=$_DEPLOY_REGION'
       - '--port=3000'
       - '--allow-unauthenticated'
@@ -54,7 +54,7 @@ steps:
     entrypoint: gcloud
 images:
   - >-
-    $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA
+    $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:${_IMAGE_TAG}
 availableSecrets:
   secretManager:
     - versionName: projects/$_AR_PROJECT_ID/secrets/KIRJASTO_FIREBASE_API_KEY/versions/latest
@@ -79,6 +79,7 @@ substitutions:
   _AR_HOSTNAME: europe-north1-docker.pkg.dev
   _AR_REPOSITORY: cloud-run-source-deploy
   _AR_PROJECT_ID: celssi
+  _IMAGE_TAG: latest
   _TRIGGER_ID: ''
 tags:
   - gcp-cloud-build-deploy-cloud-run
