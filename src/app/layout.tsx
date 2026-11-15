@@ -88,7 +88,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   interactiveWidget: 'resizes-content',
-  themeColor: '#312e81',
+  themeColor: '#faf6ee',
 };
 
 export default function RootLayout({
