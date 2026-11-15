@@ -1,6 +1,6 @@
 'use client';
 
-import { Box } from '@chakra-ui/react';
+import { Box, Spinner } from '@chakra-ui/react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
 
@@ -25,6 +25,7 @@ export function PdfPage({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [near, setNear] = useState(false);
   const [pageRatio, setPageRatio] = useState(ratio);
+  const [drawnWidth, setDrawnWidth] = useState(0);
 
   useEffect(() => {
     const element = holder.current;
@@ -55,7 +56,9 @@ export function PdfPage({
         target.width = Math.floor(viewport.width);
         target.height = Math.floor(viewport.height);
         task = page.render({ canvas: target, viewport });
-        return task.promise;
+        return task.promise.then(() => {
+          if (!cancelled) setDrawnWidth(width);
+        });
       })
       .catch((err: unknown) => {
         // A cancelled render rejects on purpose. Anything else is logged.
@@ -92,6 +95,16 @@ export function PdfPage({
       boxShadow="0 1px 3px rgba(0,0,0,0.12)"
       overflow="hidden"
     >
+      {near && drawnWidth !== width && (
+        <Spinner
+          position="absolute"
+          top="50%"
+          left="50%"
+          transform="translate(-50%, -50%)"
+          color="purple.700"
+          aria-label={`Ladataan sivua ${number}`}
+        />
+      )}
       <canvas
         key={width}
         ref={canvas}

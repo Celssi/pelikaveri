@@ -1,7 +1,13 @@
 'use client';
 
 import { Box, Flex, Spinner } from '@chakra-ui/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { usePdfDocument } from '@/lib/usePdfDocument';
@@ -32,6 +38,8 @@ export default function PdfReader({
   const scroller = useRef<HTMLDivElement | null>(null);
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const currentRef = useRef(startPage);
+  // Page to bring back into view after the layout changes (open, zoom, resize).
+  const anchor = useRef<number | null>(startPage);
   const total = doc?.numPages ?? 0;
   const pageWidth =
     boxWidth > 0
@@ -66,22 +74,21 @@ export default function PdfReader({
     );
     if (!target || !scroller.current) return;
     scroller.current.scrollTop = target.offsetTop - 12;
+    anchor.current = null;
     currentRef.current = page;
     setCurrent(page);
   }, []);
 
   // Open at the requested page, and keep the same page in view after a zoom.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!doc || pageWidth <= 0) return;
-    const frame = window.requestAnimationFrame(() =>
-      goTo(Math.min(currentRef.current, doc.numPages))
-    );
-    return () => window.cancelAnimationFrame(frame);
+    anchor.current ??= currentRef.current;
+    goTo(Math.min(anchor.current, doc.numPages));
   }, [doc, pageWidth, goTo]);
 
   const trackPage = () => {
     const element = scroller.current;
-    if (!element) return;
+    if (!element || anchor.current !== null) return;
     const line = element.scrollTop + element.clientHeight / 3;
     let page = 1;
     for (const node of element.querySelectorAll<HTMLElement>('[data-page]')) {
@@ -165,7 +172,10 @@ export default function PdfReader({
               total={total}
               zoom={zoom}
               onPage={goTo}
-              onZoom={setZoom}
+              onZoom={value => {
+                anchor.current = currentRef.current;
+                setZoom(value);
+              }}
             />
           </Box>
         </Box>

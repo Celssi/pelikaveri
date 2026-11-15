@@ -34,8 +34,10 @@ export function usePdfDocument(
         const view = first.getViewport({ scale: 1 });
         if (active) setLoaded({ doc, ratio: view.height / view.width });
       })
-      .catch(() => {
-        if (active) setError('Sääntökirjan avaaminen epäonnistui.');
+      .catch((err: unknown) => {
+        if (!active) return;
+        console.error('Sääntökirjan avaaminen epäonnistui', err);
+        setError('Sääntökirjan avaaminen epäonnistui.');
       });
     return () => {
       active = false;
