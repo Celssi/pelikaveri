@@ -5,6 +5,7 @@ import {
   Button,
   Container,
   Heading,
+  Input,
   Spinner,
   Text,
   Textarea,
@@ -13,6 +14,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { uploadRulePdfs } from '@/lib/uploadRules';
 import { AppShell } from '@/components/AppShell';
 import LoginPage from '@/components/LoginPage';
 import { Alert } from '@/components/ui/alert';
@@ -23,6 +25,15 @@ type Message = {
   text: string;
   authorEmail: string | null;
   pages: number[];
+  sources?: string[];
+};
+
+type RulePdf = {
+  id: string;
+  name: string;
+  pageCount: number;
+  status: string;
+  error: string | null;
 };
 
 type Game = {
@@ -36,29 +47,38 @@ type Game = {
 export default function GamePage({ id }: { id: string }) {
   const { user, loading } = useAuth();
   const [game, setGame] = useState<Game | null>(null);
+  const [pdfs, setPdfs] = useState<RulePdf[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [rulesBusy, setRulesBusy] = useState(false);
+  const [fileKey, setFileKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
   const load = async () => {
-    const data = await api<{ game: Game; messages: Message[] }>(
-      `/api/games/${id}`
-    );
+    const data = await api<{
+      game: Game;
+      messages: Message[];
+      pdfs: RulePdf[];
+    }>(`/api/games/${id}`);
     setGame(data.game);
     setMessages(data.messages);
+    setPdfs(data.pdfs);
   };
 
   useEffect(() => {
     if (!user) return;
     let active = true;
     const pull = () =>
-      api<{ game: Game; messages: Message[] }>(`/api/games/${id}`)
+      api<{ game: Game; messages: Message[]; pdfs: RulePdf[] }>(
+        `/api/games/${id}`
+      )
         .then(data => {
           if (!active) return;
           setGame(data.game);
           setMessages(data.messages);
+          setPdfs(data.pdfs);
         })
         .catch(err => {
           if (!active) return;
@@ -94,6 +114,45 @@ export default function GamePage({ id }: { id: string }) {
   }
   if (!user) return <LoginPage />;
 
+  const addPdfs = async (list: File[]) => {
+    if (list.length === 0) return;
+    setRulesBusy(true);
+    setError(null);
+    try {
+      await uploadRulePdfs(id, list);
+      setFileKey(key => key + 1);
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Sääntökirjan lisäys epäonnistui'
+      );
+      await load().catch(() => undefined);
+    } finally {
+      setRulesBusy(false);
+    }
+  };
+
+  const removePdf = async (pdf: RulePdf) => {
+    const last = pdfs.length === 1;
+    const question = last
+      ? `Poistetaanko ${pdf.name}? Se on pelin ainoa sääntökirja.`
+      : `Poistetaanko ${pdf.name}?`;
+    if (!window.confirm(question)) return;
+    setRulesBusy(true);
+    setError(null);
+    try {
+      await api(`/api/games/${id}/pdfs/${pdf.id}`, { method: 'DELETE' });
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Sääntökirjan poisto epäonnistui'
+      );
+      await load().catch(() => undefined);
+    } finally {
+      setRulesBusy(false);
+    }
+  };
+
   const ask = async () => {
     const question = text.trim();
     if (question.length < 2) return;
@@ -124,9 +183,66 @@ export default function GamePage({ id }: { id: string }) {
             </Heading>
             <Text color="gray.600" fontSize="sm">
               {game?.status === 'ready'
-                ? `${game.pageCount} sivua säännöissä. Keskustelu jää muistiin.`
-                : 'Säännöt eivät ole vielä valmiit.'}
+                ? `${pdfs.length === 1 ? '1 sääntökirja' : `${pdfs.length} sääntökirjaa`}, ${game.pageCount} sivua. Keskustelu jää muistiin.`
+                : 'Lisää ainakin yksi sääntö-PDF.'}
             </Text>
+          </Box>
+          <Box
+            bg="bg.panel"
+            borderWidth="1px"
+            borderColor="blackAlpha.100"
+            borderRadius="2xl"
+            p={4}
+          >
+            <Heading as="h2" size="sm" mb={3}>
+              Sääntökirjat
+            </Heading>
+            <VStack align="stretch" gap={2}>
+              {pdfs.length === 0 && (
+                <Text color="gray.600" fontSize="sm">
+                  Ei sääntökirjoja.
+                </Text>
+              )}
+              {pdfs.map(pdf => (
+                <Box
+                  key={pdf.id}
+                  display="flex"
+                  justifyContent="space-between"
+                  alignItems="center"
+                  gap={3}
+                >
+                  <Box>
+                    <Text fontWeight="medium">{pdf.name}</Text>
+                    <Text fontSize="sm" color="gray.600">
+                      {pdf.status === 'ready'
+                        ? `${pdf.pageCount} sivua`
+                        : pdf.error || 'Odottaa'}
+                    </Text>
+                  </Box>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    colorPalette="red"
+                    disabled={rulesBusy || game?.status === 'processing'}
+                    onClick={() => void removePdf(pdf)}
+                  >
+                    Poista
+                  </Button>
+                </Box>
+              ))}
+              <Input
+                key={fileKey}
+                type="file"
+                accept="application/pdf,.pdf"
+                multiple
+                p={1}
+                disabled={rulesBusy || game?.status === 'processing'}
+                onChange={event => {
+                  const list = Array.from(event.target.files ?? []);
+                  void addPdfs(list);
+                }}
+              />
+            </VStack>
           </Box>
           {game?.error && <Alert status="error" title={game.error} />}
           {error && <Alert status="error" title={error} />}
@@ -147,7 +263,7 @@ export default function GamePage({ id }: { id: string }) {
                 py={3}
               >
                 <Text whiteSpace="pre-wrap">{message.text}</Text>
-                {message.pages.length > 0 && (
+                {(message.sources?.length || message.pages.length > 0) && (
                   <Text
                     fontSize="xs"
                     mt={2}
@@ -156,7 +272,9 @@ export default function GamePage({ id }: { id: string }) {
                     }
                   >
                     Lähteet:{' '}
-                    {message.pages.map(page => `s. ${page}`).join(', ')}
+                    {message.sources && message.sources.length > 0
+                      ? message.sources.join(', ')
+                      : message.pages.map(page => `s. ${page}`).join(', ')}
                   </Text>
                 )}
               </Box>

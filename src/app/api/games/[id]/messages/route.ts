@@ -56,6 +56,11 @@ export async function POST(
   const chunks = await listChunks(id);
   const excerpts = searchChunks(text, chunks);
   const pages = [...new Set(excerpts.map(chunk => chunk.page))];
+  const sources = [
+    ...new Set(
+      excerpts.map(chunk => `${chunk.source || 'Säännöt'} s. ${chunk.page}`)
+    ),
+  ];
   try {
     const answer = await answerRulesQuestion({
       gameName: game.name,
@@ -70,13 +75,15 @@ export async function POST(
       speaker: 'assistant',
       text: answer,
       pages,
+      sources,
     });
-    return NextResponse.json({ text: answer, pages });
+    return NextResponse.json({ text: answer, pages, sources });
   } catch {
     await addMessage(id, {
       speaker: 'assistant',
       text: 'Vastaus epäonnistui. Yritä kysyä uudelleen.',
       pages: [],
+      sources: [],
     });
     return NextResponse.json({ error: 'Vastaus epäonnistui' }, { status: 502 });
   }

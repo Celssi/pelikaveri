@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
-import { getGame, replaceChunks, updateGame } from '@/lib/games';
-import { chunkPages, pagesFromPdf } from '@/lib/pdf';
-import { downloadPdf } from '@/lib/storage';
+import { getGame, updateGame } from '@/lib/games';
+import { reindexGame } from '@/lib/reindex';
 
 export const maxDuration = 300;
 
@@ -18,36 +17,15 @@ export async function POST(
     return NextResponse.json({ error: 'Peliä ei löydy' }, { status: 404 });
   }
 
-  await updateGame(id, { status: 'processing', error: null });
   try {
-    const buffer = await downloadPdf(game.gcsPath);
-    const pages = await pagesFromPdf(buffer);
-    const chunks = chunkPages(pages);
-    if (chunks.length === 0) {
-      await updateGame(id, {
-        status: 'error',
-        pageCount: pages.length,
-        chunkCount: 0,
-        error:
-          'PDF:stä ei löytynyt tekstiä. Skannattu sääntökirja tarvitsee tekstikerroksen.',
-      });
+    const result = await reindexGame(id);
+    if (result.status === 'error') {
       return NextResponse.json(
         { error: 'PDF:stä ei löytynyt tekstiä.' },
         { status: 422 }
       );
     }
-    await replaceChunks(id, chunks);
-    await updateGame(id, {
-      status: 'ready',
-      pageCount: pages.length,
-      chunkCount: chunks.length,
-      error: null,
-    });
-    return NextResponse.json({
-      status: 'ready',
-      pageCount: pages.length,
-      chunkCount: chunks.length,
-    });
+    return NextResponse.json(result);
   } catch (error) {
     const message =
       error instanceof Error ? error.message : 'Sääntöjen luku epäonnistui';

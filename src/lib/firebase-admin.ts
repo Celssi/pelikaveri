@@ -40,5 +40,8 @@ export async function verifyIdToken(token: string) {
 }
 
 export function db() {
-  return getFirestore(dataApp(), process.env.FIREBASE_DATA_DATABASE || 'pelikaveri');
+  return getFirestore(
+    dataApp(),
+    process.env.FIREBASE_DATA_DATABASE || 'pelikaveri'
+  );
 }

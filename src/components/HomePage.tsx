@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { uploadRulePdfs } from '@/lib/uploadRules';
 import { AppShell } from '@/components/AppShell';
 import LoginPage from '@/components/LoginPage';
 import { Alert } from '@/components/ui/alert';
@@ -37,7 +38,7 @@ export default function HomePage() {
   const { user, loading } = useAuth();
   const [games, setGames] = useState<Game[]>([]);
   const [name, setName] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,8 +80,8 @@ export default function HomePage() {
   if (!user) return <LoginPage />;
 
   const addGame = async () => {
-    if (!file) {
-      setError('Valitse sääntöjen PDF.');
+    if (files.length === 0) {
+      setError('Valitse ainakin yksi sääntö-PDF.');
       return;
     }
     setBusy(true);
@@ -90,19 +91,9 @@ export default function HomePage() {
         method: 'POST',
         body: JSON.stringify({ name }),
       });
-      const session = await api<{ uploadUrl: string }>(
-        `/api/games/${created.id}/upload-url`,
-        { method: 'POST' }
-      );
-      const uploaded = await fetch(session.uploadUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/pdf' },
-        body: file,
-      });
-      if (!uploaded.ok) throw new Error('PDF:n lähetys epäonnistui');
-      await api(`/api/games/${created.id}/ingest`, { method: 'POST' });
+      await uploadRulePdfs(created.id, files);
       setName('');
-      setFile(null);
+      setFiles([]);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Pelin lisäys epäonnistui');
@@ -121,8 +112,8 @@ export default function HomePage() {
               Pelit
             </Heading>
             <Text color="gray.600">
-              Lisää lautapeli ja sen sääntökirja. Kysymykset jäävät pelin omaan
-              keskusteluun.
+              Lisää lautapeli ja yksi tai useampi sääntö-PDF. Kirjoja voi lisätä
+              ja poistaa myöhemmin. Kysymykset jäävät pelin omaan keskusteluun.
             </Text>
           </Box>
 
@@ -146,17 +137,25 @@ export default function HomePage() {
               <Input
                 type="file"
                 accept="application/pdf,.pdf"
-                onChange={event => setFile(event.target.files?.[0] ?? null)}
+                multiple
+                onChange={event =>
+                  setFiles(Array.from(event.target.files ?? []))
+                }
                 disabled={busy}
                 p={1}
               />
+              {files.length > 0 && (
+                <Text fontSize="sm" color="gray.600">
+                  {files.map(file => file.name).join(', ')}
+                </Text>
+              )}
               {error && <Alert status="error" title={error} />}
               <Button
                 colorPalette="purple"
                 onClick={() => void addGame()}
                 loading={busy}
                 loadingText="Luetaan sääntöjä..."
-                disabled={name.trim().length < 2 || !file}
+                disabled={name.trim().length < 2 || files.length === 0}
               >
                 Lisää peli
               </Button>

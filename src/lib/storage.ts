@@ -22,3 +22,7 @@ export async function downloadPdf(path: string) {
   const [buffer] = await file(path).download();
   return buffer;
 }
+
+export async function deletePdfFile(path: string) {
+  await file(path).delete({ ignoreNotFound: true });
+}

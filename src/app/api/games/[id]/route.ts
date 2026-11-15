@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
-import { getGame, listMessages } from '@/lib/games';
+import { getGame, listMessages, listPdfs } from '@/lib/games';
 
 export async function GET(
   request: NextRequest,
@@ -13,6 +13,16 @@ export async function GET(
   if (!game) {
     return NextResponse.json({ error: 'Peliä ei löydy' }, { status: 404 });
   }
-  const messages = await listMessages(id);
-  return NextResponse.json({ game, messages });
+  const [messages, pdfs] = await Promise.all([listMessages(id), listPdfs(id)]);
+  return NextResponse.json({
+    game,
+    messages,
+    pdfs: pdfs.map(pdf => ({
+      id: pdf.id,
+      name: pdf.name,
+      pageCount: pdf.pageCount,
+      status: pdf.status,
+      error: pdf.error,
+    })),
+  });
 }

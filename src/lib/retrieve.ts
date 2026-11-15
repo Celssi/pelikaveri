@@ -1,5 +1,6 @@
 export type ScoredChunk = {
   page: number;
+  source: string;
   text: string;
   score: number;
 };
@@ -36,7 +37,7 @@ export function tokens(value: string): string[] {
 
 export function searchChunks(
   question: string,
-  chunks: { page: number; text: string }[],
+  chunks: { page: number; source?: string; text: string }[],
   limit = 8
 ): ScoredChunk[] {
   const query = tokens(question);
@@ -53,14 +54,19 @@ export function searchChunks(
         const hits = counts.get(token) ?? 0;
         if (hits > 0) score += 2 + Math.min(hits, 4);
       });
-      return { page: chunk.page, text: chunk.text, score };
+      return {
+        page: chunk.page,
+        source: chunk.source ?? '',
+        text: chunk.text,
+        score,
+      };
     })
     .filter(chunk => chunk.score > 0)
     .sort((a, b) => b.score - a.score || a.page - b.page);
   const picked: ScoredChunk[] = [];
   const seen = new Set<string>();
   for (const chunk of scored) {
-    const key = `${chunk.page}:${chunk.text.slice(0, 80)}`;
+    const key = `${chunk.source}:${chunk.page}:${chunk.text.slice(0, 80)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     picked.push(chunk);

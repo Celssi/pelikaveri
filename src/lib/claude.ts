@@ -3,7 +3,7 @@ import type { ScoredChunk } from '@/lib/retrieve';
 
 const SYSTEM = `Olet Pelikaveri. Vastaat lautapelin sääntökysymyksiin suomeksi, selkeästi ja käytännöllisesti.
 Käytä vain annettuja sääntöotteita ja aiempaa keskustelua. Jos otteet eivät kata kysymystä, sano se suoraan.
-Mainitse sivunumero, kun viittaat sääntöön, muodossa s. 12.
+Mainitse sääntökirja ja sivu, kun viittaat sääntöön, muodossa Perussäännöt s. 12.
 Älä keksi sääntöjä. Älä käytä ajatusviivaa tai en-viivaa.`;
 
 export function claudeConfigured() {
@@ -18,7 +18,10 @@ export async function answerRulesQuestion(input: {
 }) {
   const client = new Anthropic();
   const excerpts = input.excerpts
-    .map(chunk => `[s. ${chunk.page}]\n${chunk.text.slice(0, 1600)}`)
+    .map(
+      chunk =>
+        `[${chunk.source || 'Säännöt'} s. ${chunk.page}]\n${chunk.text.slice(0, 1600)}`
+    )
     .join('\n\n');
   const history = input.history.slice(-12).map(message => ({
     role: message.speaker,
