@@ -405,6 +405,30 @@ export async function updatePdfSettings(
   await pdfs(gameId).doc(pdfId).set(patch, { merge: true });
 }
 
+/**
+ * Renames a book and the chunks read from it, so answers cite the new name.
+ * Older chunks without a book id are found by the old name and get the id.
+ */
+export async function renamePdf(
+  gameId: string,
+  pdf: { id: string; name: string },
+  name: string
+) {
+  const col = games().doc(gameId).collection('chunks');
+  const chunks = await listChunks(gameId);
+  const own = chunks.filter(chunk =>
+    chunk.pdfId ? chunk.pdfId === pdf.id : chunk.source === pdf.name
+  );
+  for (let i = 0; i < own.length; i += 400) {
+    const batch = db().batch();
+    own.slice(i, i + 400).forEach(chunk => {
+      batch.update(col.doc(chunk.id), { source: name, pdfId: pdf.id });
+    });
+    await batch.commit();
+  }
+  await pdfs(gameId).doc(pdf.id).set({ name }, { merge: true });
+}
+
 export async function createPdf(gameId: string, name: string) {
   const existing = await pdfs(gameId).get();
   if (existing.size >= 12) {

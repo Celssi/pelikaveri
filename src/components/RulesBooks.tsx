@@ -23,7 +23,11 @@ export type RulePdf = {
   active: boolean;
 };
 
-export type BookSettings = { role?: RulePdf['role']; active?: boolean };
+export type BookSettings = {
+  name?: string;
+  role?: RulePdf['role'];
+  active?: boolean;
+};
 
 export function RulesBooks({
   gameId,
@@ -52,6 +56,11 @@ export function RulesBooks({
     <Drawer.Root
       open={open}
       onOpenChange={details => onOpenChange(details.open)}
+      onEscapeKeyDown={event => {
+        // Escape in a rename field cancels the rename, not the whole drawer.
+        const target = event.target as HTMLElement | null;
+        if (target?.closest('[data-renaming]')) event.preventDefault();
+      }}
       placement={{ base: 'bottom', md: 'end' }}
       size={{ base: 'full', md: 'sm' }}
     >

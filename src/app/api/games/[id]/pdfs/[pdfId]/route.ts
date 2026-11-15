@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
 import {
+  cleanPdfName,
   deletePdfDoc,
   getGame,
   getPdf,
   listPdfs,
   publicPdf,
+  renamePdf,
   updatePdfSettings,
 } from '@/lib/games';
 import { dropBookChunks } from '@/lib/ingest';
@@ -52,9 +54,38 @@ export async function GET(
   });
 }
 
+/** Renames a book. Returns an error response, or null when it went fine. */
+async function rename(
+  gameId: string,
+  pdf: { id: string; name: string },
+  raw: string
+) {
+  if (!raw.trim()) {
+    return NextResponse.json({ error: 'Anna kirjalle nimi.' }, { status: 400 });
+  }
+  const name = cleanPdfName(raw);
+  if (name === pdf.name) return null;
+  const [game, others] = await Promise.all([getGame(gameId), listPdfs(gameId)]);
+  if (game?.status === 'processing') {
+    return NextResponse.json(
+      { error: 'Sääntöjä luetaan. Nimeä kirja, kun lukeminen on valmis.' },
+      { status: 409 }
+    );
+  }
+  if (others.some(item => item.id !== pdf.id && item.name === name)) {
+    return NextResponse.json(
+      { error: 'Pelissä on jo samanniminen kirja.' },
+      { status: 400 }
+    );
+  }
+  await renamePdf(gameId, pdf, name);
+  return null;
+}
+
 /**
- * Changes a book's role or whether it is used. Body: `{ role?: 'base' |
- * 'expansion', active?: boolean }`. Base rules are always in use.
+ * Changes a book's name, role or whether it is used. Body: `{ name?: string,
+ * role?: 'base' | 'expansion', active?: boolean }`. Base rules are always
+ * in use.
  */
 export async function PATCH(
   request: NextRequest,
@@ -71,17 +102,24 @@ export async function PATCH(
     );
   }
   const body = (await request.json().catch(() => ({}))) as {
+    name?: unknown;
     role?: unknown;
     active?: unknown;
   };
+  if (typeof body.name === 'string') {
+    const renamed = await rename(id, pdf, body.name);
+    if (renamed) return renamed;
+  }
   const settings: { role?: 'base' | 'expansion'; active?: boolean } = {};
   if (body.role === 'base' || body.role === 'expansion')
     settings.role = body.role;
   if (typeof body.active === 'boolean') settings.active = body.active;
-  if (Object.keys(settings).length === 0) {
+  if (Object.keys(settings).length === 0 && typeof body.name !== 'string') {
     return NextResponse.json({ error: 'Virheellinen pyyntö' }, { status: 400 });
   }
-  await updatePdfSettings(id, pdfId, settings);
+  if (Object.keys(settings).length > 0) {
+    await updatePdfSettings(id, pdfId, settings);
+  }
   const pdfs = await listPdfs(id);
   return NextResponse.json({ pdfs: pdfs.map(publicPdf) });
 }
