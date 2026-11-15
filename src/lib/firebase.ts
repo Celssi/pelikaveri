@@ -1,30 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 
-const requiredEnvVars = [
-  'NEXT_PUBLIC_FIREBASE_API_KEY',
-  'NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN',
-  'NEXT_PUBLIC_FIREBASE_PROJECT_ID',
-  'NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET',
-  'NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID',
-  'NEXT_PUBLIC_FIREBASE_APP_ID',
-] as const;
-
-function validateFirebaseConfig() {
-  if (typeof window === 'undefined') {
-    const missing = requiredEnvVars.filter(
-      key => !process.env[key] || process.env[key] === ''
-    );
-    if (missing.length > 0) {
-      throw new Error(
-        `Missing required Firebase env vars: ${missing.join(', ')}. Check .env file.`
-      );
-    }
-  }
-}
-
-validateFirebaseConfig();
-
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -33,6 +9,13 @@ const firebaseConfig = {
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
+
+// NEXT_PUBLIC_* values are inlined at build time. The server runtime does not
+// have them as env vars, so a missing value is only reported, never thrown,
+// or every dynamic page would fail to render on the server.
+if (typeof window !== 'undefined' && !firebaseConfig.apiKey) {
+  console.error('Firebase client config is missing. Check .env file.');
+}
 
 const app = initializeApp(firebaseConfig);
 

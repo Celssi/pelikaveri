@@ -1,12 +1,16 @@
 'use client';
 
+import { FilePlus2 } from 'lucide-react';
+
 export function PdfPicker({
   id,
+  label,
   disabled,
   multiple,
   onFiles,
 }: {
   id: string;
+  label?: string;
   disabled?: boolean;
   multiple?: boolean;
   onFiles: (files: File[]) => void;
@@ -16,7 +20,8 @@ export function PdfPicker({
       htmlFor={id}
       className={disabled ? 'pdf-picker is-disabled' : 'pdf-picker'}
     >
-      {multiple ? 'Valitse PDF-tiedostoja' : 'Valitse PDF'}
+      <FilePlus2 size={18} aria-hidden />
+      {label ?? (multiple ? 'Valitse PDF-tiedostoja' : 'Valitse PDF')}
       <input
         id={id}
         className="file-input"

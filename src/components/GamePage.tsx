@@ -1,13 +1,7 @@
 'use client';
 
-import {
-  Box,
-  Button,
-  Container,
-  Heading,
-  Spinner,
-  Text,
-} from '@chakra-ui/react';
+import { Box, Container, Spinner } from '@chakra-ui/react';
+import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
@@ -16,17 +10,10 @@ import { AppShell } from '@/components/AppShell';
 import { ChatThread, type ChatMessage } from '@/components/ChatThread';
 import { QuestionComposer } from '@/components/QuestionComposer';
 import { RulesBooks, type RulePdf } from '@/components/RulesBooks';
-import { StatusChip } from '@/components/StatusChip';
 import LoginPage from '@/components/LoginPage';
 import { Alert } from '@/components/ui/alert';
-
-type Game = {
-  id: string;
-  name: string;
-  status: string;
-  error: string | null;
-  pageCount: number;
-};
+import { GameLoading, GameNotices, RulesButton } from '@/components/GameParts';
+import { gameSubtitle, type Game } from '@/lib/gameLabels';
 
 export default function GamePage({ id }: { id: string }) {
   const { user, loading } = useAuth();
@@ -35,9 +22,12 @@ export default function GamePage({ id }: { id: string }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [rulesBusy, setRulesBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const epoch = useRef(0);
 
@@ -67,10 +57,11 @@ export default function GamePage({ id }: { id: string }) {
           setGame(data.game);
           setMessages(data.messages);
           setPdfs(data.pdfs);
+          setLoadError(null);
         })
         .catch(err => {
           if (!active) return;
-          setError(
+          setLoadError(
             err instanceof Error ? err.message : 'Pelin lataus epäonnistui'
           );
         });
@@ -87,7 +78,7 @@ export default function GamePage({ id }: { id: string }) {
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length]);
+  }, [messages.length, pending]);
 
   if (loading) {
     return (
@@ -104,96 +95,75 @@ export default function GamePage({ id }: { id: string }) {
   if (!user) return <LoginPage />;
 
   const rulesLocked = rulesBusy || game?.status === 'processing';
-  const bookCount =
-    pdfs.length === 1 ? '1 sääntökirja' : `${pdfs.length} sääntökirjaa`;
+  const ready = game?.status === 'ready';
+  const problem = error ?? loadError;
 
-  const addPdfs = async (list: File[]) => {
-    if (list.length === 0) return;
-    setRulesBusy(true);
+  /** Runs a change, shows its error and always reloads the game. */
+  const run = async (
+    work: () => Promise<unknown>,
+    failure: string,
+    setFlag: (value: boolean) => void
+  ) => {
+    setFlag(true);
     setError(null);
     try {
-      await uploadRulePdfs(id, list);
+      await work();
       await load();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Sääntökirjan lisäys epäonnistui'
-      );
+      setError(err instanceof Error ? err.message : failure);
       await load().catch(() => undefined);
     } finally {
-      setRulesBusy(false);
+      setFlag(false);
     }
   };
 
-  const removePdf = async (pdf: RulePdf) => {
-    const question =
-      pdfs.length === 1
-        ? `Poistetaanko ${pdf.name}? Se on pelin ainoa sääntökirja.`
-        : `Poistetaanko ${pdf.name}?`;
-    if (!window.confirm(question)) return;
-    setRulesBusy(true);
-    setError(null);
-    try {
-      await api(`/api/games/${id}/pdfs/${pdf.id}`, { method: 'DELETE' });
-      await load();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Sääntökirjan poisto epäonnistui'
-      );
-      await load().catch(() => undefined);
-    } finally {
-      setRulesBusy(false);
-    }
+  const addPdfs = (list: File[]) =>
+    run(
+      () => uploadRulePdfs(id, list),
+      'Sääntökirjan lisäys epäonnistui',
+      setRulesBusy
+    );
+
+  const removePdf = (pdf: RulePdf) => {
+    const only = pdfs.length === 1 ? ' Se on pelin ainoa sääntökirja.' : '';
+    if (!window.confirm(`Poistetaanko ${pdf.name}?${only}`)) return;
+    void run(
+      () => api(`/api/games/${id}/pdfs/${pdf.id}`, { method: 'DELETE' }),
+      'Sääntökirjan poisto epäonnistui',
+      setRulesBusy
+    );
   };
 
-  const resetChat = async () => {
+  const resetChat = () => {
     if (!window.confirm('Nollataanko keskustelu? Sääntökirjat säilyvät.')) {
       return;
     }
     epoch.current += 1;
-    setClearing(true);
-    setError(null);
-    try {
-      await api(`/api/games/${id}/messages`, { method: 'DELETE' });
-      setText('');
-      await load();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Keskustelun nollaus epäonnistui'
-      );
-      await load().catch(() => undefined);
-    } finally {
-      setClearing(false);
-    }
+    setText('');
+    void run(
+      () => api(`/api/games/${id}/messages`, { method: 'DELETE' }),
+      'Keskustelun nollaus epäonnistui',
+      setClearing
+    );
   };
 
-  const reprocess = async () => {
-    if (
-      !window.confirm(
-        'Käsitelläänkö sääntökirjat uudelleen? Teksti ja kuvien teksti luetaan uudestaan.'
-      )
-    ) {
-      return;
-    }
+  const reprocess = () => {
+    const question =
+      'Käsitelläänkö sääntökirjat uudelleen? Teksti ja kuvien teksti luetaan uudestaan.';
+    if (!window.confirm(question)) return;
     epoch.current += 1;
-    setRulesBusy(true);
-    setError(null);
-    try {
-      await api(`/api/games/${id}/ingest`, { method: 'POST' });
-      await load();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Sääntökirjojen luku epäonnistui'
-      );
-      await load().catch(() => undefined);
-    } finally {
-      setRulesBusy(false);
-    }
+    void run(
+      () => api(`/api/games/${id}/ingest`, { method: 'POST' }),
+      'Sääntökirjojen luku epäonnistui',
+      setRulesBusy
+    );
   };
 
-  const ask = async () => {
-    const question = text.trim();
-    if (question.length < 2) return;
+  const ask = async (asked?: string) => {
+    const question = (asked ?? text).trim();
+    if (question.length < 2 || busy) return;
     setBusy(true);
+    setPending(question);
     setError(null);
     setText('');
     try {
@@ -204,87 +174,85 @@ export default function GamePage({ id }: { id: string }) {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Kysymys epäonnistui');
+      setText(current => current || question);
       await load().catch(() => undefined);
     } finally {
+      setPending(null);
       setBusy(false);
     }
   };
 
   return (
-    <AppShell>
-      <Container
-        maxW="lg"
-        flex="1"
-        minH={0}
-        display="flex"
-        flexDirection="column"
-        px={{ base: 4, md: 6 }}
-        pt={{ base: 4, md: 6 }}
-      >
-        <Box
-          flex="1"
-          minH={0}
-          overflowY="auto"
+    <AppShell
+      fill
+      backHref="/"
+      title={game?.name ?? 'Peli'}
+      subtitle={gameSubtitle(game, pdfs.length)}
+      actions={
+        <RulesButton count={pdfs.length} onOpen={() => setRulesOpen(true)} />
+      }
+      menuItems={[
+        {
+          value: 'reset',
+          label: 'Nollaa keskustelu',
+          icon: <RotateCcw />,
+          disabled: messages.length === 0 || busy || clearing,
+          onSelect: resetChat,
+        },
+      ]}
+    >
+      <Box flex="1" minH={0} overflowY="auto">
+        <Container
+          maxW="2xl"
+          px={{ base: 4, md: 6 }}
+          pt={{ base: 4, md: 6 }}
+          pb={4}
           display="flex"
           flexDirection="column"
           gap={4}
-          pb={4}
         >
-          <Box>
-            <Box
-              display="flex"
-              alignItems="flex-start"
-              justifyContent="space-between"
-              gap={3}
-            >
-              <Heading as="h1" size={{ base: 'lg', md: 'xl' }} lineClamp={2}>
-                {game?.name ?? 'Peli'}
-              </Heading>
-              {game && <StatusChip status={game.status} />}
-            </Box>
-            <Text color="gray.600" fontSize="sm" mt={1}>
-              {game?.status === 'ready'
-                ? `${bookCount}, ${game.pageCount} sivua. Keskustelu jää muistiin.`
-                : 'Lisää ainakin yksi sääntö-PDF.'}
-            </Text>
-            {messages.length > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                minH="44px"
-                mt={2}
-                px={3}
-                borderRadius="full"
-                onClick={() => void resetChat()}
-                loading={clearing}
-                disabled={busy}
-              >
-                Nollaa keskustelu
-              </Button>
-            )}
-          </Box>
-          <RulesBooks
-            gameId={id}
-            pdfs={pdfs}
-            locked={rulesLocked}
-            reprocessing={rulesBusy}
-            onAdd={list => void addPdfs(list)}
-            onRemove={pdf => void removePdf(pdf)}
-            onReprocess={() => void reprocess()}
-          />
-          {game?.error && <Alert status="error" title={game.error} />}
-          {error && <Alert status="error" title={error} />}
-          <ChatThread messages={messages} />
+          {game ? (
+            <>
+              <GameNotices game={game} onAddRules={() => setRulesOpen(true)} />
+              <ChatThread
+                messages={messages}
+                pending={pending}
+                canAsk={ready}
+                onExample={question => void ask(question)}
+              />
+            </>
+          ) : (
+            <GameLoading failed={Boolean(problem)} />
+          )}
+          {problem && (
+            <Alert status="error" borderRadius="xl" title={problem} />
+          )}
           <div ref={bottom} />
-        </Box>
-        <QuestionComposer
-          value={text}
-          busy={busy}
-          disabled={game?.status !== 'ready'}
-          onChange={setText}
-          onAsk={() => void ask()}
-        />
-      </Container>
+        </Container>
+      </Box>
+      <Box className="composer" flexShrink={0} pt={2} bg="bg.canvas">
+        <Container maxW="2xl" px={{ base: 3, md: 6 }}>
+          <QuestionComposer
+            value={text}
+            busy={busy}
+            disabled={!ready}
+            placeholder={ready ? 'Kysy säännöistä' : 'Odotetaan sääntökirjoja'}
+            onChange={setText}
+            onAsk={() => void ask()}
+          />
+        </Container>
+      </Box>
+      <RulesBooks
+        gameId={id}
+        pdfs={pdfs}
+        open={rulesOpen}
+        locked={rulesLocked}
+        reprocessing={rulesBusy}
+        onOpenChange={setRulesOpen}
+        onAdd={list => void addPdfs(list)}
+        onRemove={removePdf}
+        onReprocess={reprocess}
+      />
     </AppShell>
   );
 }

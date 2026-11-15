@@ -4,12 +4,15 @@ import {
   Box,
   Button,
   Container,
+  Flex,
   Heading,
+  IconButton,
   Input,
   Spinner,
   Text,
   VStack,
 } from '@chakra-ui/react';
+import { BookOpen, ChevronRight, FileText, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -31,7 +34,8 @@ type Game = {
 
 export default function HomePage() {
   const { user, loading } = useAuth();
-  const [games, setGames] = useState<Game[]>([]);
+  const [games, setGames] = useState<Game[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
@@ -51,7 +55,7 @@ export default function HomePage() {
       })
       .catch(err => {
         if (!active) return;
-        setError(
+        setLoadError(
           err instanceof Error ? err.message : 'Pelien lataus epäonnistui'
         );
       });
@@ -101,23 +105,107 @@ export default function HomePage() {
   return (
     <AppShell>
       <Container
-        maxW="lg"
+        maxW="2xl"
         px={{ base: 4, md: 6 }}
         pt={{ base: 5, md: 8 }}
         pb="max(2rem, env(safe-area-inset-bottom))"
       >
-        <VStack align="stretch" gap={5}>
-          <Box>
-            <Heading as="h1" size={{ base: 'lg', md: 'xl' }} mb={1}>
+        <VStack align="stretch" gap={8}>
+          <Box as="section">
+            <Heading as="h1" size={{ base: 'xl', md: '2xl' }} mb={1}>
               Pelit
             </Heading>
-            <Text color="gray.600">
-              Lisää peli ja sen sääntökirjat. Kysymykset jäävät saman pelin
-              keskusteluun.
+            <Text color="gray.600" mb={4}>
+              Valitse peli ja kysy sen säännöistä.
             </Text>
+            <VStack align="stretch" gap={2}>
+              {loadError && <Alert status="error" title={loadError} />}
+              {!games && !loadError && (
+                <Flex justify="center" py={8}>
+                  <Spinner color="purple.700" />
+                </Flex>
+              )}
+              {games?.length === 0 && (
+                <Box
+                  borderWidth="1px"
+                  borderStyle="dashed"
+                  borderColor="blackAlpha.200"
+                  borderRadius="2xl"
+                  px={4}
+                  py={8}
+                  textAlign="center"
+                >
+                  <Text color="gray.600">
+                    Ei pelejä vielä. Lisää ensimmäinen alta.
+                  </Text>
+                </Box>
+              )}
+              {games?.map(game => (
+                <Flex
+                  key={game.id}
+                  asChild
+                  align="center"
+                  gap={3}
+                  bg="bg.panel"
+                  borderWidth="1px"
+                  borderColor="blackAlpha.100"
+                  borderRadius="2xl"
+                  ps={3}
+                  pe={2}
+                  py={3}
+                  minH="72px"
+                  transition="border-color 0.15s, background 0.15s"
+                  _hover={{ borderColor: 'purple.200' }}
+                  _active={{ bg: 'purple.50' }}
+                >
+                  <Link href={`/games/${game.id}`}>
+                    <Flex
+                      align="center"
+                      justify="center"
+                      boxSize="44px"
+                      borderRadius="xl"
+                      bg="purple.100"
+                      color="purple.800"
+                      flexShrink={0}
+                    >
+                      <BookOpen size={20} />
+                    </Flex>
+                    <Box flex="1" minW={0}>
+                      <Flex align="center" gap={2}>
+                        <Heading as="h2" size="md" lineClamp={1}>
+                          {game.name}
+                        </Heading>
+                        {game.status !== 'ready' && (
+                          <StatusChip status={game.status} />
+                        )}
+                      </Flex>
+                      <Text color="gray.600" fontSize="sm" mt={0.5}>
+                        {game.pageCount > 0
+                          ? `${game.pageCount} sivua sääntöjä`
+                          : 'Sääntöjä ei ole vielä luettu'}
+                      </Text>
+                      {game.error && (
+                        <Text
+                          color="red.700"
+                          fontSize="sm"
+                          mt={1}
+                          lineClamp={2}
+                        >
+                          {game.error}
+                        </Text>
+                      )}
+                    </Box>
+                    <Box color="gray.500" flexShrink={0}>
+                      <ChevronRight size={20} />
+                    </Box>
+                  </Link>
+                </Flex>
+              ))}
+            </VStack>
           </Box>
 
           <Box
+            as="section"
             bg="bg.panel"
             borderWidth="1px"
             borderColor="blackAlpha.100"
@@ -125,9 +213,14 @@ export default function HomePage() {
             p={{ base: 4, md: 5 }}
           >
             <VStack align="stretch" gap={3}>
-              <Heading as="h2" size="md">
-                Uusi peli
-              </Heading>
+              <Box>
+                <Heading as="h2" size="md">
+                  Lisää peli
+                </Heading>
+                <Text color="gray.600" fontSize="sm" mt={0.5}>
+                  Anna pelille nimi ja valitse sen sääntökirjat PDF-muodossa.
+                </Text>
+              </Box>
               <Input
                 placeholder="Pelin nimi"
                 aria-label="Pelin nimi"
@@ -142,29 +235,28 @@ export default function HomePage() {
                 id="new-game-pdfs"
                 multiple
                 disabled={busy}
-                onFiles={setFiles}
+                onFiles={list => setFiles(current => [...current, ...list])}
               />
               {files.length > 0 && (
                 <VStack align="stretch" gap={1}>
                   {files.map(file => (
-                    <Box
+                    <Flex
                       key={`${file.name}-${file.size}`}
-                      display="flex"
-                      alignItems="center"
-                      justifyContent="space-between"
+                      align="center"
                       gap={2}
-                      px={3}
-                      py={2}
+                      ps={3}
                       borderRadius="lg"
                       bg="blackAlpha.50"
                     >
-                      <Text fontSize="sm" lineClamp={1}>
+                      <FileText size={16} style={{ flexShrink: 0 }} />
+                      <Text fontSize="sm" lineClamp={1} flex="1" minW={0}>
                         {file.name}
                       </Text>
-                      <Button
-                        size="xs"
+                      <IconButton
+                        size="lg"
                         variant="ghost"
-                        minH="44px"
+                        borderRadius="full"
+                        aria-label={`Poista ${file.name}`}
                         disabled={busy}
                         onClick={() =>
                           setFiles(current =>
@@ -172,9 +264,9 @@ export default function HomePage() {
                           )
                         }
                       >
-                        Poista
-                      </Button>
-                    </Box>
+                        <X />
+                      </IconButton>
+                    </Flex>
                   ))}
                 </VStack>
               )}
@@ -193,61 +285,6 @@ export default function HomePage() {
               </Button>
             </VStack>
           </Box>
-
-          <VStack align="stretch" gap={3}>
-            {games.length === 0 && (
-              <Box
-                bg="bg.panel"
-                borderWidth="1px"
-                borderColor="blackAlpha.100"
-                borderRadius="2xl"
-                px={4}
-                py={8}
-                textAlign="center"
-              >
-                <Text color="gray.600">Ei pelejä vielä.</Text>
-              </Box>
-            )}
-            {games.map(game => (
-              <Box
-                key={game.id}
-                asChild
-                bg="bg.panel"
-                borderWidth="1px"
-                borderColor="blackAlpha.100"
-                borderRadius="2xl"
-                px={4}
-                py={4}
-                minH="72px"
-                _hover={{ borderColor: 'purple.200' }}
-                _active={{ bg: 'purple.50' }}
-              >
-                <Link href={`/games/${game.id}`}>
-                  <Box
-                    display="flex"
-                    alignItems="flex-start"
-                    justifyContent="space-between"
-                    gap={3}
-                  >
-                    <Heading as="h2" size="md" lineClamp={2}>
-                      {game.name}
-                    </Heading>
-                    <StatusChip status={game.status} />
-                  </Box>
-                  <Text color="gray.600" fontSize="sm" mt={1}>
-                    {game.pageCount > 0
-                      ? `${game.pageCount} sivua`
-                      : 'Sääntöjä ei ole vielä luettu'}
-                  </Text>
-                  {game.error && (
-                    <Text color="red.700" fontSize="sm" mt={1} lineClamp={2}>
-                      {game.error}
-                    </Text>
-                  )}
-                </Link>
-              </Box>
-            ))}
-          </VStack>
         </VStack>
       </Container>
     </AppShell>
