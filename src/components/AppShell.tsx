@@ -29,6 +29,7 @@ export function AppShell({
   title,
   subtitle,
   backHref,
+  backLabel = 'Takaisin peleihin',
   actions,
   menuItems = [],
   fill = false,
@@ -37,6 +38,7 @@ export function AppShell({
   title?: string;
   subtitle?: ReactNode;
   backHref?: string;
+  backLabel?: string;
   actions?: ReactNode;
   menuItems?: ShellMenuItem[];
   fill?: boolean;
@@ -82,7 +84,7 @@ export function AppShell({
             variant="ghost"
             size="lg"
             borderRadius="full"
-            aria-label="Takaisin peleihin"
+            aria-label={backLabel}
             flexShrink={0}
           >
             <Link href={backHref}>

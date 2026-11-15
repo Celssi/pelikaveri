@@ -2,6 +2,7 @@
 
 import { Box, Button, Flex, Heading, Spinner, Text } from '@chakra-ui/react';
 import { BookOpenText, FileText, MessageCircleQuestion } from 'lucide-react';
+import Link from 'next/link';
 import { RichText } from '@/components/RichText';
 
 export type ChatMessage = {
@@ -59,7 +60,47 @@ function UserBubble({ text }: { text: string }) {
   );
 }
 
-function AssistantAnswer({ message }: { message: ChatMessage }) {
+function SourceChip({ source, href }: { source: string; href: string | null }) {
+  const chip = (
+    <Flex
+      as="span"
+      align="center"
+      gap={1.5}
+      px={3}
+      py={href ? 2 : 1}
+      borderRadius="full"
+      bg="purple.50"
+      color="purple.900"
+      fontSize="xs"
+      maxW="100%"
+      transition="background 0.15s"
+      _hover={href ? { bg: 'purple.100' } : undefined}
+    >
+      <FileText size={12} style={{ flexShrink: 0 }} />
+      <Text as="span" lineClamp={1}>
+        {source}
+      </Text>
+    </Flex>
+  );
+  if (!href) return chip;
+  return (
+    <Link
+      href={href}
+      aria-label={`Avaa ${source}`}
+      style={{ maxWidth: '100%' }}
+    >
+      {chip}
+    </Link>
+  );
+}
+
+function AssistantAnswer({
+  message,
+  sourceHref,
+}: {
+  message: ChatMessage;
+  sourceHref: (source: string) => string | null;
+}) {
   const sources = sourceList(message);
   return (
     <Flex gap={3} align="flex-start">
@@ -83,24 +124,11 @@ function AssistantAnswer({ message }: { message: ChatMessage }) {
             </Text>
             <Flex wrap="wrap" gap={1.5}>
               {sources.map(source => (
-                <Flex
+                <SourceChip
                   key={source}
-                  as="span"
-                  align="center"
-                  gap={1.5}
-                  px={2.5}
-                  py={1}
-                  borderRadius="full"
-                  bg="purple.50"
-                  color="purple.900"
-                  fontSize="xs"
-                  maxW="100%"
-                >
-                  <FileText size={12} style={{ flexShrink: 0 }} />
-                  <Text as="span" lineClamp={1}>
-                    {source}
-                  </Text>
-                </Flex>
+                  source={source}
+                  href={sourceHref(source)}
+                />
               ))}
             </Flex>
           </Box>
@@ -114,11 +142,13 @@ export function ChatThread({
   messages,
   pending,
   canAsk,
+  sourceHref,
   onExample,
 }: {
   messages: ChatMessage[];
   pending: string | null;
   canAsk: boolean;
+  sourceHref: (source: string) => string | null;
   onExample: (question: string) => void;
 }) {
   // The server saves the question before answering, so a poll may already
@@ -183,7 +213,11 @@ export function ChatThread({
         message.speaker === 'user' ? (
           <UserBubble key={message.id} text={message.text} />
         ) : (
-          <AssistantAnswer key={message.id} message={message} />
+          <AssistantAnswer
+            key={message.id}
+            message={message}
+            sourceHref={sourceHref}
+          />
         )
       )}
       {pending && (

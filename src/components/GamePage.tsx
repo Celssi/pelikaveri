@@ -14,6 +14,7 @@ import LoginPage from '@/components/LoginPage';
 import { Alert } from '@/components/ui/alert';
 import { GameLoading, GameNotices, RulesButton } from '@/components/GameParts';
 import { gameSubtitle, type Game } from '@/lib/gameLabels';
+import { resolveSource } from '@/lib/sourceLink';
 
 export default function GamePage({ id }: { id: string }) {
   const { user, loading } = useAuth();
@@ -97,6 +98,10 @@ export default function GamePage({ id }: { id: string }) {
   const rulesLocked = rulesBusy || game?.status === 'processing';
   const ready = game?.status === 'ready';
   const problem = error ?? loadError;
+  const sourceHref = (source: string) => {
+    const link = resolveSource(source, pdfs);
+    return link ? `/games/${id}/pdfs/${link.pdfId}?page=${link.page}` : null;
+  };
 
   /** Runs a change, shows its error and always reloads the game. */
   const run = async (
@@ -218,6 +223,7 @@ export default function GamePage({ id }: { id: string }) {
                 messages={messages}
                 pending={pending}
                 canAsk={ready}
+                sourceHref={sourceHref}
                 onExample={question => void ask(question)}
               />
             </>

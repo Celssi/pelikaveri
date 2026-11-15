@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { Storage } from '@google-cloud/storage';
 
 const storage = new Storage();
@@ -25,4 +26,15 @@ export async function downloadPdf(path: string) {
 
 export async function deletePdfFile(path: string) {
   await file(path).delete({ ignoreNotFound: true });
+}
+
+export async function pdfSize(path: string) {
+  const [metadata] = await file(path).getMetadata();
+  return Number(metadata.size ?? 0);
+}
+
+/** Streams part of a stored PDF as a web stream. */
+export function pdfStream(path: string, start: number, end: number) {
+  const stream = file(path).createReadStream({ start, end, validation: false });
+  return Readable.toWeb(stream) as ReadableStream<Uint8Array>;
 }

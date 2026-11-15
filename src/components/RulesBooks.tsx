@@ -11,7 +11,8 @@ import {
   Text,
   VStack,
 } from '@chakra-ui/react';
-import { FileText, RefreshCw, Trash2 } from 'lucide-react';
+import { ChevronRight, FileText, RefreshCw, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { PdfPicker } from '@/components/PdfPicker';
 
 export type RulePdf = {
@@ -73,7 +74,8 @@ export function RulesBooks({
               <Box>
                 <Drawer.Title>Sääntökirjat</Drawer.Title>
                 <Drawer.Description fontSize="sm" color="gray.600" mt={1}>
-                  Vastaukset haetaan näistä PDF-tiedostoista.
+                  Vastaukset haetaan näistä PDF-tiedostoista. Avaa kirja
+                  lukeaksesi sitä.
                 </Drawer.Description>
               </Box>
             </Drawer.Header>
@@ -95,40 +97,63 @@ export function RulesBooks({
                       <Flex
                         key={pdf.id}
                         align="center"
-                        gap={3}
-                        ps={4}
+                        gap={1}
+                        ps={0}
                         pe={1}
-                        py={2}
+                        py={1}
                         borderTopWidth={index === 0 ? 0 : '1px'}
                         borderColor="blackAlpha.100"
                       >
                         <Flex
+                          asChild
+                          flex="1"
+                          minW={0}
                           align="center"
-                          justify="center"
-                          boxSize="36px"
-                          borderRadius="lg"
-                          bg="purple.50"
-                          color="purple.800"
-                          flexShrink={0}
+                          gap={3}
+                          ps={4}
+                          py={2}
+                          minH="56px"
+                          borderRadius="xl"
+                          _hover={{ bg: 'blackAlpha.50' }}
                         >
-                          <FileText size={18} />
+                          <Link
+                            href={`/games/${gameId}/pdfs/${pdf.id}`}
+                            aria-label={`Lue ${pdf.name}`}
+                          >
+                            <Flex
+                              align="center"
+                              justify="center"
+                              boxSize="36px"
+                              borderRadius="lg"
+                              bg="purple.50"
+                              color="purple.800"
+                              flexShrink={0}
+                            >
+                              <FileText size={18} />
+                            </Flex>
+                            <Box flex="1" minW={0}>
+                              <Text
+                                fontWeight="medium"
+                                fontSize="sm"
+                                lineClamp={2}
+                                wordBreak="break-word"
+                              >
+                                {pdf.name}
+                              </Text>
+                              <Text
+                                fontSize="xs"
+                                color={pdf.error ? 'red.700' : 'gray.600'}
+                              >
+                                {pdfStatus(pdf)}
+                              </Text>
+                            </Box>
+                            <ChevronRight
+                              size={18}
+                              color="var(--chakra-colors-gray-500)"
+                              style={{ flexShrink: 0 }}
+                            />
+                          </Link>
                         </Flex>
-                        <Box flex="1" minW={0}>
-                          <Text
-                            fontWeight="medium"
-                            fontSize="sm"
-                            lineClamp={2}
-                            wordBreak="break-word"
-                          >
-                            {pdf.name}
-                          </Text>
-                          <Text
-                            fontSize="xs"
-                            color={pdf.error ? 'red.700' : 'gray.600'}
-                          >
-                            {pdfStatus(pdf)}
-                          </Text>
-                        </Box>
                         <IconButton
                           variant="ghost"
                           colorPalette="red"
