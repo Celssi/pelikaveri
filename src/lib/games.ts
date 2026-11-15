@@ -432,24 +432,37 @@ export async function renamePdf(
   await pdfs(gameId).doc(pdf.id).set({ name }, { merge: true });
 }
 
+/**
+ * Adds a book. Runs as a transaction that also writes the game, so books
+ * uploaded at the same time are added one after another and only the first
+ * book of a game becomes its base rules.
+ */
 export async function createPdf(gameId: string, name: string) {
-  const existing = await pdfs(gameId).get();
-  if (existing.size >= 12) {
-    throw new Error('Pelissä voi olla enintään 12 sääntökirjaa.');
-  }
+  const gameRef = games().doc(gameId);
   const ref = pdfs(gameId).doc();
   const gcsPath = `games/${gameId}/${ref.id}.pdf`;
-  await ref.set({
-    name: cleanPdfName(name),
-    gcsPath,
-    pageCount: 0,
-    status: 'uploading',
-    error: null,
-    role: existing.size === 0 ? 'base' : 'expansion',
-    active: true,
-    createdAt: FieldValue.serverTimestamp(),
+  const clean = cleanPdfName(name);
+  await db().runTransaction(async transaction => {
+    const existing = await transaction.get(pdfs(gameId));
+    await transaction.get(gameRef);
+    if (existing.size >= 12) {
+      throw new Error('Pelissä voi olla enintään 12 sääntökirjaa.');
+    }
+    transaction.set(ref, {
+      name: clean,
+      gcsPath,
+      pageCount: 0,
+      status: 'uploading',
+      error: null,
+      role: existing.size === 0 ? 'base' : 'expansion',
+      active: true,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    transaction.update(gameRef, {
+      booksChangedAt: FieldValue.serverTimestamp(),
+    });
   });
-  return { id: ref.id, gcsPath, name: cleanPdfName(name) };
+  return { id: ref.id, gcsPath, name: clean };
 }
 
 export async function getPdf(gameId: string, pdfId: string) {
