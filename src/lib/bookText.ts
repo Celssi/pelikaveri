@@ -9,9 +9,10 @@ export type BookPage = { source: string; page: number; text: string };
 
 /**
  * Rule text up to this size goes to Claude in full. Rule books run about 2.7
- * characters a token, so this is roughly 450 000 tokens of the 1M context.
+ * characters a token, so this is roughly 100 000 tokens: a first question
+ * costs well under a dollar. Larger collections use search instead.
  */
-export const FULL_BOOK_CHARS = 1_200_000;
+export const FULL_BOOK_CHARS = 270_000;
 
 /** Joins two chunks that repeat the end of the first at the start of the next. */
 function joinOverlap(first: string, next: string) {
