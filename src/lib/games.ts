@@ -32,6 +32,8 @@ export type GameRecord = {
   gcsPath: string;
   createdAt: string | null;
   ingest: IngestState | null;
+  /** Changes whenever the game's icon changes; null when it has none. */
+  iconVersion: number | null;
 };
 
 export type BookRole = 'base' | 'expansion';
@@ -140,6 +142,7 @@ function toGame(id: string, data: Record<string, unknown>): GameRecord {
     gcsPath: String(data.gcsPath ?? ''),
     createdAt: stamp(data.createdAt),
     ingest: toIngest(data.ingest),
+    iconVersion: typeof data.iconVersion === 'number' ? data.iconVersion : null,
   };
 }
 

@@ -10,6 +10,7 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import { RefreshCw } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { BookRow } from '@/components/BookRow';
 import { PdfPicker } from '@/components/PdfPicker';
 
@@ -40,6 +41,7 @@ export function RulesBooks({
   onRemove,
   onChange,
   onReprocess,
+  children,
 }: {
   gameId: string;
   pdfs: RulePdf[];
@@ -51,6 +53,8 @@ export function RulesBooks({
   onRemove: (pdf: RulePdf) => void;
   onChange: (pdf: RulePdf, settings: BookSettings) => void;
   onReprocess: () => void;
+  /** Extra settings shown under the books, such as the game icon. */
+  children?: ReactNode;
 }) {
   return (
     <Drawer.Root
@@ -139,6 +143,7 @@ export function RulesBooks({
                     </Text>
                   </Box>
                 )}
+                {children}
               </VStack>
             </Drawer.Body>
             <Drawer.CloseTrigger asChild top={3} insetEnd={3}>

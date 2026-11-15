@@ -9,6 +9,8 @@ import { uploadRulePdfs } from '@/lib/uploadRules';
 import { startReading } from '@/lib/readingClient';
 import { useReading } from '@/lib/useReading';
 import { AppShell } from '@/components/AppShell';
+import { GameIcon } from '@/components/GameIcon';
+import { IconSettings } from '@/components/IconSettings';
 import { ChatThread, type ChatMessage } from '@/components/ChatThread';
 import { QuestionComposer } from '@/components/QuestionComposer';
 import {
@@ -237,6 +239,7 @@ export default function GamePage({ id }: { id: string }) {
       fill
       backHref="/"
       title={game?.name ?? 'Peli'}
+      icon={<GameIcon gameId={id} version={game?.iconVersion} size={36} />}
       subtitle={gameSubtitle(game, pdfs.length)}
       actions={
         <RulesButton count={pdfs.length} onOpen={() => setRulesOpen(true)} />
@@ -304,7 +307,14 @@ export default function GamePage({ id }: { id: string }) {
         onRemove={removePdf}
         onChange={changeBook}
         onReprocess={reprocess}
-      />
+      >
+        <IconSettings
+          gameId={id}
+          iconVersion={game?.iconVersion}
+          onChanged={() => void load().catch(() => undefined)}
+          onError={setError}
+        />
+      </RulesBooks>
     </AppShell>
   );
 }

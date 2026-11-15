@@ -73,6 +73,7 @@ export function AppShell({
   subtitle,
   backHref,
   backLabel = 'Takaisin peleihin',
+  icon,
   actions,
   menuItems = [],
   fill = false,
@@ -82,6 +83,8 @@ export function AppShell({
   subtitle?: ReactNode;
   backHref?: string;
   backLabel?: string;
+  /** Shown before the title, such as the game's icon. */
+  icon?: ReactNode;
   actions?: ReactNode;
   menuItems?: ShellMenuItem[];
   fill?: boolean;
@@ -151,6 +154,7 @@ export function AppShell({
           </Flex>
         )}
 
+        {title && icon}
         <Box flex="1" minW={0}>
           {title && (
             <>

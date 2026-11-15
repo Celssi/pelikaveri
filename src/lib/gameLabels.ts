@@ -5,6 +5,7 @@ export type Game = {
   error: string | null;
   pageCount: number;
   progress?: ReadingProgress | null;
+  iconVersion?: number | null;
 };
 
 export type ReadingProgress = { pagesDone: number; pagesTotal: number };

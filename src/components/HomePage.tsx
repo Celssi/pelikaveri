@@ -12,7 +12,7 @@ import {
   Text,
   VStack,
 } from '@chakra-ui/react';
-import { BookOpen, ChevronRight, FileText, X } from 'lucide-react';
+import { ChevronRight, FileText, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -21,6 +21,7 @@ import { api } from '@/lib/api';
 import { uploadRulePdfs } from '@/lib/uploadRules';
 import { AppShell } from '@/components/AppShell';
 import { PdfPicker } from '@/components/PdfPicker';
+import { GameIcon } from '@/components/GameIcon';
 import { StatusChip } from '@/components/StatusChip';
 import { progressLabel, type ReadingProgress } from '@/lib/gameLabels';
 import LoginPage from '@/components/LoginPage';
@@ -32,6 +33,7 @@ type Game = {
   status: string;
   pageCount: number;
   progress?: ReadingProgress | null;
+  iconVersion?: number | null;
   error: string | null;
 };
 
@@ -176,17 +178,11 @@ export default function HomePage() {
                   _active={{ bg: 'accent.subtle' }}
                 >
                   <Link href={`/games/${game.id}`}>
-                    <Flex
-                      align="center"
-                      justify="center"
-                      boxSize="44px"
-                      borderRadius="xl"
-                      bg="accent.soft"
-                      color="accent.fg"
-                      flexShrink={0}
-                    >
-                      <BookOpen size={20} />
-                    </Flex>
+                    <GameIcon
+                      gameId={game.id}
+                      version={game.iconVersion}
+                      size={48}
+                    />
                     <Box flex="1" minW={0}>
                       <Flex align="center" gap={2}>
                         <Heading as="h2" size="md" lineClamp={1}>

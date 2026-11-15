@@ -38,3 +38,23 @@ export function pdfStream(path: string, start: number, end: number) {
   const stream = file(path).createReadStream({ start, end, validation: false });
   return Readable.toWeb(stream) as ReadableStream<Uint8Array>;
 }
+
+function iconPath(gameId: string) {
+  return `games/${gameId}/icon.webp`;
+}
+
+export async function saveIcon(gameId: string, image: Buffer) {
+  await file(iconPath(gameId)).save(image, {
+    contentType: 'image/webp',
+    resumable: false,
+  });
+}
+
+export async function readIcon(gameId: string) {
+  const [buffer] = await file(iconPath(gameId)).download();
+  return buffer;
+}
+
+export async function deleteIcon(gameId: string) {
+  await file(iconPath(gameId)).delete({ ignoreNotFound: true });
+}
