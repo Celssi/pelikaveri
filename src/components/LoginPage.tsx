@@ -44,6 +44,8 @@ export default function LoginPage() {
       alignItems="center"
       justifyContent="center"
       px={4}
+      pt="max(1.5rem, env(safe-area-inset-top))"
+      pb="max(1.5rem, env(safe-area-inset-bottom))"
     >
       <Container maxW="sm">
         <VStack
@@ -72,6 +74,7 @@ export default function LoginPage() {
           <Button
             w="full"
             size="lg"
+            minH="48px"
             onClick={handleGoogleSignIn}
             loading={isLoading}
             loadingText="Kirjaudutaan sisään..."

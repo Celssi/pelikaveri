@@ -188,6 +188,20 @@ export async function listMessages(gameId: string): Promise<ChatMessage[]> {
   });
 }
 
+export async function clearMessages(gameId: string) {
+  const existing = await games()
+    .doc(gameId)
+    .collection('messages')
+    .listDocuments();
+  for (let i = 0; i < existing.length; i += 400) {
+    const batch = db().batch();
+    existing.slice(i, i + 400).forEach((doc: DocumentReference) => {
+      batch.delete(doc);
+    });
+    await batch.commit();
+  }
+}
+
 export async function addMessage(
   gameId: string,
   message: {

@@ -5,36 +5,20 @@ import {
   Button,
   Container,
   Heading,
-  Input,
   Spinner,
   Text,
-  Textarea,
-  VStack,
 } from '@chakra-ui/react';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { uploadRulePdfs } from '@/lib/uploadRules';
 import { AppShell } from '@/components/AppShell';
+import { ChatThread, type ChatMessage } from '@/components/ChatThread';
+import { QuestionComposer } from '@/components/QuestionComposer';
+import { RulesBooks, type RulePdf } from '@/components/RulesBooks';
+import { StatusChip } from '@/components/StatusChip';
 import LoginPage from '@/components/LoginPage';
 import { Alert } from '@/components/ui/alert';
-
-type Message = {
-  id: string;
-  speaker: 'user' | 'assistant';
-  text: string;
-  authorEmail: string | null;
-  pages: number[];
-  sources?: string[];
-};
-
-type RulePdf = {
-  id: string;
-  name: string;
-  pageCount: number;
-  status: string;
-  error: string | null;
-};
 
 type Game = {
   id: string;
@@ -48,20 +32,23 @@ export default function GamePage({ id }: { id: string }) {
   const { user, loading } = useAuth();
   const [game, setGame] = useState<Game | null>(null);
   const [pdfs, setPdfs] = useState<RulePdf[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [rulesBusy, setRulesBusy] = useState(false);
-  const [fileKey, setFileKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  const epoch = useRef(0);
 
   const load = async () => {
+    const token = ++epoch.current;
     const data = await api<{
       game: Game;
-      messages: Message[];
+      messages: ChatMessage[];
       pdfs: RulePdf[];
     }>(`/api/games/${id}`);
+    if (token !== epoch.current) return;
     setGame(data.game);
     setMessages(data.messages);
     setPdfs(data.pdfs);
@@ -70,12 +57,13 @@ export default function GamePage({ id }: { id: string }) {
   useEffect(() => {
     if (!user) return;
     let active = true;
-    const pull = () =>
-      api<{ game: Game; messages: Message[]; pdfs: RulePdf[] }>(
+    const pull = () => {
+      const token = epoch.current;
+      return api<{ game: Game; messages: ChatMessage[]; pdfs: RulePdf[] }>(
         `/api/games/${id}`
       )
         .then(data => {
-          if (!active) return;
+          if (!active || token !== epoch.current) return;
           setGame(data.game);
           setMessages(data.messages);
           setPdfs(data.pdfs);
@@ -86,6 +74,7 @@ export default function GamePage({ id }: { id: string }) {
             err instanceof Error ? err.message : 'Pelin lataus epäonnistui'
           );
         });
+    };
     void pull();
     const timer = window.setInterval(() => {
       void pull();
@@ -108,11 +97,15 @@ export default function GamePage({ id }: { id: string }) {
         alignItems="center"
         justifyContent="center"
       >
-        <Spinner />
+        <Spinner color="purple.700" />
       </Box>
     );
   }
   if (!user) return <LoginPage />;
+
+  const rulesLocked = rulesBusy || game?.status === 'processing';
+  const bookCount =
+    pdfs.length === 1 ? '1 sääntökirja' : `${pdfs.length} sääntökirjaa`;
 
   const addPdfs = async (list: File[]) => {
     if (list.length === 0) return;
@@ -120,7 +113,6 @@ export default function GamePage({ id }: { id: string }) {
     setError(null);
     try {
       await uploadRulePdfs(id, list);
-      setFileKey(key => key + 1);
       await load();
     } catch (err) {
       setError(
@@ -133,10 +125,10 @@ export default function GamePage({ id }: { id: string }) {
   };
 
   const removePdf = async (pdf: RulePdf) => {
-    const last = pdfs.length === 1;
-    const question = last
-      ? `Poistetaanko ${pdf.name}? Se on pelin ainoa sääntökirja.`
-      : `Poistetaanko ${pdf.name}?`;
+    const question =
+      pdfs.length === 1
+        ? `Poistetaanko ${pdf.name}? Se on pelin ainoa sääntökirja.`
+        : `Poistetaanko ${pdf.name}?`;
     if (!window.confirm(question)) return;
     setRulesBusy(true);
     setError(null);
@@ -150,6 +142,27 @@ export default function GamePage({ id }: { id: string }) {
       await load().catch(() => undefined);
     } finally {
       setRulesBusy(false);
+    }
+  };
+
+  const resetChat = async () => {
+    if (!window.confirm('Nollataanko keskustelu? Sääntökirjat säilyvät.')) {
+      return;
+    }
+    epoch.current += 1;
+    setClearing(true);
+    setError(null);
+    try {
+      await api(`/api/games/${id}/messages`, { method: 'DELETE' });
+      setText('');
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Keskustelun nollaus epäonnistui'
+      );
+      await load().catch(() => undefined);
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -175,139 +188,76 @@ export default function GamePage({ id }: { id: string }) {
 
   return (
     <AppShell>
-      <Container maxW="lg" py={6}>
-        <VStack align="stretch" gap={4}>
+      <Container
+        maxW="lg"
+        flex="1"
+        minH={0}
+        display="flex"
+        flexDirection="column"
+        px={{ base: 4, md: 6 }}
+        pt={{ base: 4, md: 6 }}
+      >
+        <Box
+          flex="1"
+          minH={0}
+          overflowY="auto"
+          display="flex"
+          flexDirection="column"
+          gap={4}
+          pb={4}
+        >
           <Box>
-            <Heading as="h1" size="xl">
-              {game?.name ?? 'Peli'}
-            </Heading>
-            <Text color="gray.600" fontSize="sm">
+            <Box
+              display="flex"
+              alignItems="flex-start"
+              justifyContent="space-between"
+              gap={3}
+            >
+              <Heading as="h1" size={{ base: 'lg', md: 'xl' }} lineClamp={2}>
+                {game?.name ?? 'Peli'}
+              </Heading>
+              {game && <StatusChip status={game.status} />}
+            </Box>
+            <Text color="gray.600" fontSize="sm" mt={1}>
               {game?.status === 'ready'
-                ? `${pdfs.length === 1 ? '1 sääntökirja' : `${pdfs.length} sääntökirjaa`}, ${game.pageCount} sivua. Keskustelu jää muistiin.`
+                ? `${bookCount}, ${game.pageCount} sivua. Keskustelu jää muistiin.`
                 : 'Lisää ainakin yksi sääntö-PDF.'}
             </Text>
+            {messages.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                minH="44px"
+                mt={2}
+                px={3}
+                borderRadius="full"
+                onClick={() => void resetChat()}
+                loading={clearing}
+                disabled={busy}
+              >
+                Nollaa keskustelu
+              </Button>
+            )}
           </Box>
-          <Box
-            bg="bg.panel"
-            borderWidth="1px"
-            borderColor="blackAlpha.100"
-            borderRadius="2xl"
-            p={4}
-          >
-            <Heading as="h2" size="sm" mb={3}>
-              Sääntökirjat
-            </Heading>
-            <VStack align="stretch" gap={2}>
-              {pdfs.length === 0 && (
-                <Text color="gray.600" fontSize="sm">
-                  Ei sääntökirjoja.
-                </Text>
-              )}
-              {pdfs.map(pdf => (
-                <Box
-                  key={pdf.id}
-                  display="flex"
-                  justifyContent="space-between"
-                  alignItems="center"
-                  gap={3}
-                >
-                  <Box>
-                    <Text fontWeight="medium">{pdf.name}</Text>
-                    <Text fontSize="sm" color="gray.600">
-                      {pdf.status === 'ready'
-                        ? `${pdf.pageCount} sivua`
-                        : pdf.error || 'Odottaa'}
-                    </Text>
-                  </Box>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    colorPalette="red"
-                    disabled={rulesBusy || game?.status === 'processing'}
-                    onClick={() => void removePdf(pdf)}
-                  >
-                    Poista
-                  </Button>
-                </Box>
-              ))}
-              <Input
-                key={fileKey}
-                type="file"
-                accept="application/pdf,.pdf"
-                multiple
-                p={1}
-                disabled={rulesBusy || game?.status === 'processing'}
-                onChange={event => {
-                  const list = Array.from(event.target.files ?? []);
-                  void addPdfs(list);
-                }}
-              />
-            </VStack>
-          </Box>
+          <RulesBooks
+            gameId={id}
+            pdfs={pdfs}
+            locked={rulesLocked}
+            onAdd={list => void addPdfs(list)}
+            onRemove={pdf => void removePdf(pdf)}
+          />
           {game?.error && <Alert status="error" title={game.error} />}
           {error && <Alert status="error" title={error} />}
-          <VStack align="stretch" gap={3} pb={2}>
-            {messages.map(message => (
-              <Box
-                key={message.id}
-                alignSelf={
-                  message.speaker === 'user' ? 'flex-end' : 'flex-start'
-                }
-                maxW="92%"
-                bg={message.speaker === 'user' ? 'purple.800' : 'bg.panel'}
-                color={message.speaker === 'user' ? 'white' : 'inherit'}
-                borderWidth={message.speaker === 'user' ? 0 : '1px'}
-                borderColor="blackAlpha.100"
-                borderRadius="2xl"
-                px={4}
-                py={3}
-              >
-                <Text whiteSpace="pre-wrap">{message.text}</Text>
-                {(message.sources?.length || message.pages.length > 0) && (
-                  <Text
-                    fontSize="xs"
-                    mt={2}
-                    color={
-                      message.speaker === 'user' ? 'whiteAlpha.800' : 'gray.600'
-                    }
-                  >
-                    Lähteet:{' '}
-                    {message.sources && message.sources.length > 0
-                      ? message.sources.join(', ')
-                      : message.pages.map(page => `s. ${page}`).join(', ')}
-                  </Text>
-                )}
-              </Box>
-            ))}
-            <div ref={bottom} />
-          </VStack>
-          <Box position="sticky" bottom={0} bg="bg.canvas" py={3}>
-            <Textarea
-              value={text}
-              onChange={event => setText(event.target.value)}
-              placeholder="Kysy säännöistä"
-              disabled={busy || game?.status !== 'ready'}
-              rows={3}
-              bg="bg.panel"
-              onKeyDown={event => {
-                if (event.key === 'Enter' && !event.shiftKey) {
-                  event.preventDefault();
-                  void ask();
-                }
-              }}
-            />
-            <Button
-              mt={3}
-              colorPalette="purple"
-              onClick={() => void ask()}
-              loading={busy}
-              loadingText="Mietitään..."
-              disabled={game?.status !== 'ready' || text.trim().length < 2}
-            >
-              Kysy
-            </Button>
-          </Box>
-        </VStack>
+          <ChatThread messages={messages} />
+          <div ref={bottom} />
+        </Box>
+        <QuestionComposer
+          value={text}
+          busy={busy}
+          disabled={game?.status !== 'ready'}
+          onChange={setText}
+          onAsk={() => void ask()}
+        />
       </Container>
     </AppShell>
   );

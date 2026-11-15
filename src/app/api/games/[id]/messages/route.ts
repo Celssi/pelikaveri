@@ -1,10 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
 import { answerRulesQuestion, claudeConfigured } from '@/lib/claude';
-import { addMessage, getGame, listChunks, listMessages } from '@/lib/games';
+import {
+  addMessage,
+  clearMessages,
+  getGame,
+  listChunks,
+  listMessages,
+} from '@/lib/games';
 import { searchChunks } from '@/lib/retrieve';
 
 export const maxDuration = 120;
+
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAllowedUser(request);
+  if ('error' in auth && auth.error) return auth.error;
+  const { id } = await context.params;
+  const game = await getGame(id);
+  if (!game) {
+    return NextResponse.json({ error: 'Peliä ei löydy' }, { status: 404 });
+  }
+  await clearMessages(id);
+  return NextResponse.json({ ok: true });
+}
 
 export async function POST(
   request: NextRequest,

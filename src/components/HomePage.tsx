@@ -16,6 +16,8 @@ import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { uploadRulePdfs } from '@/lib/uploadRules';
 import { AppShell } from '@/components/AppShell';
+import { PdfPicker } from '@/components/PdfPicker';
+import { StatusChip } from '@/components/StatusChip';
 import LoginPage from '@/components/LoginPage';
 import { Alert } from '@/components/ui/alert';
 
@@ -25,13 +27,6 @@ type Game = {
   status: string;
   pageCount: number;
   error: string | null;
-};
-
-const STATUS: Record<string, string> = {
-  uploading: 'Odottaa PDF:ää',
-  processing: 'Luetaan sääntöjä',
-  ready: 'Valmis',
-  error: 'Virhe',
 };
 
 export default function HomePage() {
@@ -73,7 +68,7 @@ export default function HomePage() {
         alignItems="center"
         justifyContent="center"
       >
-        <Spinner />
+        <Spinner color="purple.700" />
       </Box>
     );
   }
@@ -105,15 +100,20 @@ export default function HomePage() {
 
   return (
     <AppShell>
-      <Container maxW="lg" py={8}>
-        <VStack align="stretch" gap={6}>
+      <Container
+        maxW="lg"
+        px={{ base: 4, md: 6 }}
+        pt={{ base: 5, md: 8 }}
+        pb="max(2rem, env(safe-area-inset-bottom))"
+      >
+        <VStack align="stretch" gap={5}>
           <Box>
-            <Heading as="h1" size="xl" mb={2}>
+            <Heading as="h1" size={{ base: 'lg', md: 'xl' }} mb={1}>
               Pelit
             </Heading>
             <Text color="gray.600">
-              Lisää lautapeli ja yksi tai useampi sääntö-PDF. Kirjoja voi lisätä
-              ja poistaa myöhemmin. Kysymykset jäävät pelin omaan keskusteluun.
+              Lisää peli ja sen sääntökirjat. Kysymykset jäävät saman pelin
+              keskusteluun.
             </Text>
           </Box>
 
@@ -122,7 +122,7 @@ export default function HomePage() {
             borderWidth="1px"
             borderColor="blackAlpha.100"
             borderRadius="2xl"
-            p={5}
+            p={{ base: 4, md: 5 }}
           >
             <VStack align="stretch" gap={3}>
               <Heading as="h2" size="md">
@@ -130,28 +130,60 @@ export default function HomePage() {
               </Heading>
               <Input
                 placeholder="Pelin nimi"
+                aria-label="Pelin nimi"
                 value={name}
                 onChange={event => setName(event.target.value)}
                 disabled={busy}
+                size="lg"
+                borderRadius="xl"
+                bg="white"
               />
-              <Input
-                type="file"
-                accept="application/pdf,.pdf"
+              <PdfPicker
+                id="new-game-pdfs"
                 multiple
-                onChange={event =>
-                  setFiles(Array.from(event.target.files ?? []))
-                }
                 disabled={busy}
-                p={1}
+                onFiles={setFiles}
               />
               {files.length > 0 && (
-                <Text fontSize="sm" color="gray.600">
-                  {files.map(file => file.name).join(', ')}
-                </Text>
+                <VStack align="stretch" gap={1}>
+                  {files.map(file => (
+                    <Box
+                      key={`${file.name}-${file.size}`}
+                      display="flex"
+                      alignItems="center"
+                      justifyContent="space-between"
+                      gap={2}
+                      px={3}
+                      py={2}
+                      borderRadius="lg"
+                      bg="blackAlpha.50"
+                    >
+                      <Text fontSize="sm" lineClamp={1}>
+                        {file.name}
+                      </Text>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        minH="44px"
+                        disabled={busy}
+                        onClick={() =>
+                          setFiles(current =>
+                            current.filter(item => item !== file)
+                          )
+                        }
+                      >
+                        Poista
+                      </Button>
+                    </Box>
+                  ))}
+                </VStack>
               )}
               {error && <Alert status="error" title={error} />}
               <Button
                 colorPalette="purple"
+                size="lg"
+                minH="48px"
+                borderRadius="xl"
                 onClick={() => void addGame()}
                 loading={busy}
                 loadingText="Luetaan sääntöjä..."
@@ -164,7 +196,17 @@ export default function HomePage() {
 
           <VStack align="stretch" gap={3}>
             {games.length === 0 && (
-              <Text color="gray.600">Ei pelejä vielä.</Text>
+              <Box
+                bg="bg.panel"
+                borderWidth="1px"
+                borderColor="blackAlpha.100"
+                borderRadius="2xl"
+                px={4}
+                py={8}
+                textAlign="center"
+              >
+                <Text color="gray.600">Ei pelejä vielä.</Text>
+              </Box>
             )}
             {games.map(game => (
               <Box
@@ -173,20 +215,32 @@ export default function HomePage() {
                 bg="bg.panel"
                 borderWidth="1px"
                 borderColor="blackAlpha.100"
-                borderRadius="xl"
+                borderRadius="2xl"
                 px={4}
-                py={3}
+                py={4}
+                minH="72px"
+                _hover={{ borderColor: 'purple.200' }}
+                _active={{ bg: 'purple.50' }}
               >
                 <Link href={`/games/${game.id}`}>
-                  <Heading as="h2" size="md">
-                    {game.name}
-                  </Heading>
-                  <Text color="gray.600" fontSize="sm">
-                    {STATUS[game.status] ?? game.status}
-                    {game.pageCount > 0 ? `, ${game.pageCount} sivua` : ''}
+                  <Box
+                    display="flex"
+                    alignItems="flex-start"
+                    justifyContent="space-between"
+                    gap={3}
+                  >
+                    <Heading as="h2" size="md" lineClamp={2}>
+                      {game.name}
+                    </Heading>
+                    <StatusChip status={game.status} />
+                  </Box>
+                  <Text color="gray.600" fontSize="sm" mt={1}>
+                    {game.pageCount > 0
+                      ? `${game.pageCount} sivua`
+                      : 'Sääntöjä ei ole vielä luettu'}
                   </Text>
                   {game.error && (
-                    <Text color="red.700" fontSize="sm">
+                    <Text color="red.700" fontSize="sm" mt={1} lineClamp={2}>
                       {game.error}
                     </Text>
                   )}

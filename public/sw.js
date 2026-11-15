@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pelikaveri-v2026-11-15T10-44-07-901Z';
+const CACHE_NAME = 'pelikaveri-v2026-11-15T11-32-08-027Z';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,
