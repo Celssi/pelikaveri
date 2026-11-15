@@ -3,7 +3,12 @@
 import { Badge, Box, Button, Flex, Spinner } from '@chakra-ui/react';
 import { BookOpen } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
-import { bookCountLabel, type Game } from '@/lib/gameLabels';
+import {
+  bookCountLabel,
+  progressLabel,
+  type Game,
+  type ReadingProgress,
+} from '@/lib/gameLabels';
 
 export function RulesButton({
   count,
@@ -50,6 +55,47 @@ export function GameLoading({ failed }: { failed: boolean }) {
   );
 }
 
+function ReadingNotice({ progress }: { progress?: ReadingProgress | null }) {
+  const label = progressLabel(progress);
+  const share =
+    progress && progress.pagesTotal > 0
+      ? Math.min(100, (progress.pagesDone / progress.pagesTotal) * 100)
+      : 0;
+  return (
+    <Alert
+      status="info"
+      borderRadius="xl"
+      icon={<Spinner size="sm" />}
+      title={
+        label ? `Luetaan sääntökirjoja: ${label}` : 'Sääntökirjoja luetaan'
+      }
+    >
+      Pidä tämä sivu auki, niin lukeminen etenee. Jos suljet sivun, lukeminen
+      jatkuu, kun avaat pelin uudelleen.
+      {label && (
+        <Box
+          mt={2}
+          h="6px"
+          borderRadius="full"
+          bg="blackAlpha.100"
+          overflow="hidden"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(share)}
+        >
+          <Box
+            h="full"
+            w={`${share}%`}
+            bg="purple.600"
+            transition="width 0.4s"
+          />
+        </Box>
+      )}
+    </Alert>
+  );
+}
+
 export function GameNotices({
   game,
   onAddRules,
@@ -61,14 +107,7 @@ export function GameNotices({
     return <Alert status="error" borderRadius="xl" title={game.error} />;
   }
   if (game.status === 'processing') {
-    return (
-      <Alert
-        status="info"
-        borderRadius="xl"
-        icon={<Spinner size="sm" />}
-        title="Sääntökirjoja luetaan. Voit kysyä, kun ne ovat valmiita."
-      />
-    );
+    return <ReadingNotice progress={game.progress} />;
   }
   if (game.status === 'ready') return null;
   return (

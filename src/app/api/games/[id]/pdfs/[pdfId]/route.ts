@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
 import { deletePdfDoc, getGame, getPdf } from '@/lib/games';
-import { reindexGame } from '@/lib/reindex';
+import { dropBookChunks } from '@/lib/ingest';
 import { deletePdfFile, pdfSize, pdfStream } from '@/lib/storage';
 import { parseByteRange } from '@/lib/byteRange';
 
@@ -71,6 +71,5 @@ export async function DELETE(
   }
   await deletePdfFile(pdf.gcsPath);
   await deletePdfDoc(id, pdfId);
-  const result = await reindexGame(id);
-  return NextResponse.json(result);
+  return NextResponse.json(await dropBookChunks(id, pdf));
 }

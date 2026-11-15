@@ -2,7 +2,7 @@ import 'server-only';
 import { createCanvas, type Canvas } from '@napi-rs/canvas';
 import { extractImages, getDocumentProxy, renderPageAsImage } from 'unpdf';
 import { recognizeImage } from '@/lib/ocr';
-import { mergePageText, pageNeedsFullImage } from '@/lib/pageText';
+import { pageNeedsFullImage } from '@/lib/pageText';
 
 const MIN_IMAGE = 180;
 const MAX_PIXELS = 4_000_000;
@@ -68,7 +68,22 @@ async function textFromImages(images: RawImage[]) {
   return notes.filter(Boolean);
 }
 
-async function readOnePage(
+/** Text the PDF itself holds for one page. */
+export async function pageText(
+  pdf: Awaited<ReturnType<typeof getDocumentProxy>>,
+  pageNumber: number
+) {
+  const page = await pdf.getPage(pageNumber);
+  const content = await page.getTextContent();
+  const text = content.items
+    .map(item => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : ''))
+    .join('');
+  page.cleanup();
+  return text.replace(/\s+\n/g, '\n').trim();
+}
+
+/** Text read with OCR from the page's pictures, or the whole page if empty. */
+export async function readOnePage(
   pdf: Awaited<ReturnType<typeof getDocumentProxy>>,
   pageNumber: number,
   text: string
@@ -83,23 +98,4 @@ async function readOnePage(
   const images = await extractImages(pdf, pageNumber).catch(() => []);
   const notes = await textFromImages(images);
   return notes.join('\n');
-}
-
-export async function readPdfPages(buffer: Buffer, pages: string[]) {
-  try {
-    const pdf = await getDocumentProxy(new Uint8Array(buffer));
-    const notes: string[] = [];
-    for (let start = 0; start < pages.length; start += 2) {
-      const slice = pages.slice(start, start + 2);
-      const part = await Promise.all(
-        slice.map((page, offset) =>
-          readOnePage(pdf, start + offset + 1, page).catch(() => '')
-        )
-      );
-      notes.push(...part);
-    }
-    return pages.map((page, index) => mergePageText(page, notes[index] ?? ''));
-  } catch {
-    return pages;
-  }
 }

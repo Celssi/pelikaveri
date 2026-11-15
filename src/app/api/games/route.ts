@@ -1,12 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
 import { createGame, listGames } from '@/lib/games';
+import { recoverStuckGame } from '@/lib/ingest';
 
 export async function GET(request: NextRequest) {
   const auth = await requireAllowedUser(request);
   if ('error' in auth && auth.error) return auth.error;
-  const games = await listGames();
-  return NextResponse.json({ games });
+  const games = await Promise.all((await listGames()).map(recoverStuckGame));
+  return NextResponse.json({
+    games: games.map(({ ingest, ...game }) => ({
+      ...game,
+      progress: ingest
+        ? { pagesDone: ingest.pagesDone, pagesTotal: ingest.pagesTotal }
+        : null,
+    })),
+  });
 }
 
 export async function POST(request: NextRequest) {

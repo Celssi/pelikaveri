@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
-import { getGame, updateGame } from '@/lib/games';
-import { reindexGame } from '@/lib/reindex';
+import { getGame } from '@/lib/games';
+import { startIngest } from '@/lib/ingest';
 
 export const maxDuration = 900;
 
+/**
+ * Starts reading rule books. Body `{ mode: 'all' }` reads every book again,
+ * otherwise only books that are not ready. The app then calls `/step`.
+ */
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -16,22 +20,19 @@ export async function POST(
   if (!game) {
     return NextResponse.json({ error: 'Peliä ei löydy' }, { status: 404 });
   }
-
-  try {
-    const result = await reindexGame(id);
-    if (result.status === 'error') {
-      return NextResponse.json(
-        { error: 'Kirjoista ei löytynyt tekstiä eikä kuvista sääntöjä.' },
-        { status: 422 }
-      );
-    }
-    return NextResponse.json(result);
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : 'Sääntöjen luku epäonnistui';
-    await updateGame(id, { status: 'error', error: message });
+  if (game.status === 'processing' && game.ingest) {
     return NextResponse.json(
-      { error: 'Sääntöjen luku epäonnistui' },
+      { error: 'Sääntöjä luetaan jo. Odota hetki.' },
+      { status: 409 }
+    );
+  }
+  const body = (await request.json().catch(() => ({}))) as { mode?: unknown };
+  const mode = body.mode === 'new' ? 'new' : 'all';
+  try {
+    return NextResponse.json(await startIngest(id, mode));
+  } catch {
+    return NextResponse.json(
+      { error: 'Sääntöjen luvun aloitus epäonnistui' },
       { status: 500 }
     );
   }

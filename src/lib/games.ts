@@ -8,6 +8,19 @@ import { db } from '@/lib/firebase-admin';
 
 export type GameStatus = 'uploading' | 'processing' | 'ready' | 'error';
 
+/** Progress of a rule book reading that runs in short steps. */
+export type IngestState = {
+  mode: 'new' | 'all';
+  pdfIds: string[];
+  pageCounts: Record<string, number>;
+  pdfIndex: number;
+  nextPage: number;
+  pagesDone: number;
+  pagesTotal: number;
+  leaseUntil: number;
+  startedAt: number;
+};
+
 export type GameRecord = {
   id: string;
   name: string;
@@ -18,6 +31,7 @@ export type GameRecord = {
   chunkCount: number;
   gcsPath: string;
   createdAt: string | null;
+  ingest: IngestState | null;
 };
 
 export type RulePdf = {
@@ -43,8 +57,12 @@ export type RuleChunk = {
   id: string;
   page: number;
   source: string;
+  /** Empty for chunks written before chunks remembered their book. */
+  pdfId: string;
   text: string;
 };
+
+export type NewChunk = Omit<RuleChunk, 'id'>;
 
 function stamp(value: unknown): string | null {
   if (typeof value !== 'object' || value === null || !('toDate' in value)) {
@@ -75,12 +93,26 @@ export async function createGame(input: { name: string; email: string }) {
   return { id: ref.id };
 }
 
-export async function getGame(id: string): Promise<GameRecord | null> {
-  const snap = await games().doc(id).get();
-  if (!snap.exists) return null;
-  const data = snap.data() ?? {};
+function toIngest(value: unknown): IngestState | null {
+  if (!value || typeof value !== 'object') return null;
+  const data = value as Partial<IngestState>;
+  if (!Array.isArray(data.pdfIds)) return null;
   return {
-    id: snap.id,
+    mode: data.mode === 'new' ? 'new' : 'all',
+    pdfIds: data.pdfIds.map(String),
+    pageCounts: { ...data.pageCounts },
+    pdfIndex: Number(data.pdfIndex ?? 0),
+    nextPage: Number(data.nextPage ?? 1),
+    pagesDone: Number(data.pagesDone ?? 0),
+    pagesTotal: Number(data.pagesTotal ?? 0),
+    leaseUntil: Number(data.leaseUntil ?? 0),
+    startedAt: Number(data.startedAt ?? 0),
+  };
+}
+
+function toGame(id: string, data: Record<string, unknown>): GameRecord {
+  return {
+    id,
     name: String(data.name ?? ''),
     createdBy: String(data.createdBy ?? ''),
     status: (data.status as GameStatus) || 'error',
@@ -89,44 +121,99 @@ export async function getGame(id: string): Promise<GameRecord | null> {
     chunkCount: Number(data.chunkCount ?? 0),
     gcsPath: String(data.gcsPath ?? ''),
     createdAt: stamp(data.createdAt),
+    ingest: toIngest(data.ingest),
   };
+}
+
+export async function getGame(id: string): Promise<GameRecord | null> {
+  const snap = await games().doc(id).get();
+  if (!snap.exists) return null;
+  return toGame(snap.id, snap.data() ?? {});
 }
 
 export async function listGames(): Promise<GameRecord[]> {
   const snap = await games().orderBy('createdAt', 'desc').get();
+  return snap.docs.map((doc: QueryDocumentSnapshot) =>
+    toGame(doc.id, doc.data())
+  );
+}
+
+/**
+ * Takes the step lease of a running reading. Returns null when another
+ * request holds it or the game is not being read.
+ */
+export async function claimIngest(
+  gameId: string,
+  leaseMs: number
+): Promise<IngestState | null> {
+  const ref = games().doc(gameId);
+  return db().runTransaction(async transaction => {
+    const snap = await transaction.get(ref);
+    const data = snap.data() ?? {};
+    const ingest = toIngest(data.ingest);
+    if (data.status !== 'processing' || !ingest) return null;
+    const now = Date.now();
+    if (ingest.leaseUntil > now) return null;
+    transaction.update(ref, { 'ingest.leaseUntil': now + leaseMs });
+    return ingest;
+  });
+}
+
+function staged(gameId: string) {
+  return games().doc(gameId).collection('ingestPages');
+}
+
+export async function stagePages(
+  gameId: string,
+  pdfId: string,
+  pages: { page: number; text: string }[]
+) {
+  for (let i = 0; i < pages.length; i += 400) {
+    const batch = db().batch();
+    pages.slice(i, i + 400).forEach(item => {
+      const id = `${pdfId}_${String(item.page).padStart(5, '0')}`;
+      batch.set(staged(gameId).doc(id), { pdfId, ...item });
+    });
+    await batch.commit();
+  }
+}
+
+export async function listStagedPages(gameId: string) {
+  const snap = await staged(gameId).get();
   return snap.docs.map((doc: QueryDocumentSnapshot) => {
     const data = doc.data();
     return {
-      id: doc.id,
-      name: String(data.name ?? ''),
-      createdBy: String(data.createdBy ?? ''),
-      status: (data.status as GameStatus) || 'error',
-      error: typeof data.error === 'string' ? data.error : null,
-      pageCount: Number(data.pageCount ?? 0),
-      chunkCount: Number(data.chunkCount ?? 0),
-      gcsPath: String(data.gcsPath ?? ''),
-      createdAt: stamp(data.createdAt),
+      pdfId: String(data.pdfId ?? ''),
+      page: Number(data.page ?? 0),
+      text: String(data.text ?? ''),
     };
   });
+}
+
+async function deleteAll(refs: DocumentReference[]) {
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = db().batch();
+    refs.slice(i, i + 400).forEach(ref => batch.delete(ref));
+    await batch.commit();
+  }
+}
+
+export async function clearStagedPages(gameId: string) {
+  await deleteAll(await staged(gameId).listDocuments());
 }
 
 export async function updateGame(id: string, patch: Record<string, unknown>) {
   await games().doc(id).set(patch, { merge: true });
 }
 
-export async function replaceChunks(
-  gameId: string,
-  chunks: { page: number; source: string; text: string }[]
-) {
+/** Releases a reading step's lease so the next step can start at once. */
+export async function releaseIngest(id: string) {
+  await games().doc(id).update({ 'ingest.leaseUntil': 0 });
+}
+
+export async function replaceChunks(gameId: string, chunks: NewChunk[]) {
   const col = games().doc(gameId).collection('chunks');
-  const existing = await col.listDocuments();
-  for (let i = 0; i < existing.length; i += 400) {
-    const batch = db().batch();
-    existing.slice(i, i + 400).forEach((doc: DocumentReference) => {
-      batch.delete(doc);
-    });
-    await batch.commit();
-  }
+  await deleteAll(await col.listDocuments());
   for (let i = 0; i < chunks.length; i += 400) {
     const batch = db().batch();
     chunks.slice(i, i + 400).forEach((chunk, offset) => {
@@ -134,6 +221,7 @@ export async function replaceChunks(
       batch.set(col.doc(String(index).padStart(5, '0')), {
         page: chunk.page,
         source: chunk.source,
+        pdfId: chunk.pdfId,
         text: chunk.text,
         index,
       });
@@ -154,6 +242,7 @@ export async function listChunks(gameId: string): Promise<RuleChunk[]> {
       id: doc.id,
       page: Number(data.page ?? 0),
       source: typeof data.source === 'string' ? data.source : '',
+      pdfId: typeof data.pdfId === 'string' ? data.pdfId : '',
       text: String(data.text ?? ''),
     };
   });

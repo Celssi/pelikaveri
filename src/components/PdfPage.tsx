@@ -32,7 +32,7 @@ export function PdfPage({
     if (!element || !root) return;
     const observer = new IntersectionObserver(
       entries => setNear(entries.some(entry => entry.isIntersecting)),
-      { root, rootMargin: '1200px 0px' }
+      { root, rootMargin: '300px 0px' }
     );
     observer.observe(element);
     return () => observer.disconnect();

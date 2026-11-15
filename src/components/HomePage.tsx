@@ -14,6 +14,7 @@ import {
 } from '@chakra-ui/react';
 import { BookOpen, ChevronRight, FileText, X } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
@@ -21,6 +22,7 @@ import { uploadRulePdfs } from '@/lib/uploadRules';
 import { AppShell } from '@/components/AppShell';
 import { PdfPicker } from '@/components/PdfPicker';
 import { StatusChip } from '@/components/StatusChip';
+import { progressLabel, type ReadingProgress } from '@/lib/gameLabels';
 import LoginPage from '@/components/LoginPage';
 import { Alert } from '@/components/ui/alert';
 
@@ -29,11 +31,25 @@ type Game = {
   name: string;
   status: string;
   pageCount: number;
+  progress?: ReadingProgress | null;
   error: string | null;
 };
 
+function gameSummary(game: Game) {
+  const reading = progressLabel(game.progress);
+  if (game.status === 'processing') {
+    return reading
+      ? `Luetaan, ${reading}. Avaa peli jatkaaksesi.`
+      : 'Sääntöjä luetaan';
+  }
+  return game.pageCount > 0
+    ? `${game.pageCount} sivua sääntöjä`
+    : 'Sääntöjä ei ole vielä luettu';
+}
+
 export default function HomePage() {
   const { user, loading } = useAuth();
+  const router = useRouter();
   const [games, setGames] = useState<Game[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -93,7 +109,8 @@ export default function HomePage() {
       await uploadRulePdfs(created.id, files);
       setName('');
       setFiles([]);
-      await load();
+      // The reading runs from the game page and shows its progress there.
+      router.push(`/games/${created.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Pelin lisäys epäonnistui');
       await load().catch(() => undefined);
@@ -180,9 +197,7 @@ export default function HomePage() {
                         )}
                       </Flex>
                       <Text color="gray.600" fontSize="sm" mt={0.5}>
-                        {game.pageCount > 0
-                          ? `${game.pageCount} sivua sääntöjä`
-                          : 'Sääntöjä ei ole vielä luettu'}
+                        {gameSummary(game)}
                       </Text>
                       {game.error && (
                         <Text
@@ -278,7 +293,7 @@ export default function HomePage() {
                 borderRadius="xl"
                 onClick={() => void addGame()}
                 loading={busy}
-                loadingText="Luetaan sääntöjä..."
+                loadingText="Lähetetään sääntöjä..."
                 disabled={name.trim().length < 2 || files.length === 0}
               >
                 Lisää peli

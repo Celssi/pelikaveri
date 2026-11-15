@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { uploadRulePdfs } from '@/lib/uploadRules';
+import { startReading } from '@/lib/readingClient';
+import { useReading } from '@/lib/useReading';
 import { AppShell } from '@/components/AppShell';
 import { ChatThread, type ChatMessage } from '@/components/ChatThread';
 import { QuestionComposer } from '@/components/QuestionComposer';
@@ -80,6 +82,13 @@ export default function GamePage({ id }: { id: string }) {
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' });
   }, [messages.length, pending]);
+
+  useReading(id, Boolean(user) && game?.status === 'processing', {
+    onProgress: progress =>
+      setGame(current => (current ? { ...current, progress } : current)),
+    onFinish: () => void load().catch(() => undefined),
+    onError: setError,
+  });
 
   if (loading) {
     return (
@@ -158,7 +167,7 @@ export default function GamePage({ id }: { id: string }) {
     if (!window.confirm(question)) return;
     epoch.current += 1;
     void run(
-      () => api(`/api/games/${id}/ingest`, { method: 'POST' }),
+      () => startReading(id, 'all'),
       'Sääntökirjojen luku epäonnistui',
       setRulesBusy
     );

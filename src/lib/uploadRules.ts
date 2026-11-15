@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { startReading } from '@/lib/readingClient';
 
 export async function uploadRulePdfs(gameId: string, files: File[]) {
   await Promise.all(
@@ -18,5 +19,5 @@ export async function uploadRulePdfs(gameId: string, files: File[]) {
       if (!uploaded.ok) throw new Error(`${file.name}: lähetys epäonnistui`);
     })
   );
-  await api(`/api/games/${gameId}/ingest`, { method: 'POST' });
+  await startReading(gameId, 'new');
 }
