@@ -26,13 +26,13 @@ export function QuestionComposer({
       gap={2}
       bg="bg.panel"
       borderWidth="1px"
-      borderColor="blackAlpha.200"
+      borderColor="line.strong"
       borderRadius="3xl"
       ps={4}
       pe={1.5}
       py={1.5}
       boxShadow="0 1px 2px rgba(0,0,0,0.04), 0 4px 16px rgba(49,46,129,0.06)"
-      _focusWithin={{ borderColor: 'purple.400' }}
+      _focusWithin={{ borderColor: 'accent.focus' }}
       opacity={disabled ? 0.7 : 1}
       onSubmit={event => {
         event.preventDefault();

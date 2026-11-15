@@ -11,7 +11,7 @@ export function Provider(props: ColorModeProviderProps) {
     <EmotionRegistry>
       <LazyMotion features={domAnimation} strict>
         <ChakraProvider value={system}>
-          <ColorModeProvider defaultTheme="light" {...props} />
+          <ColorModeProvider defaultTheme="system" enableSystem {...props} />
         </ChakraProvider>
       </LazyMotion>
     </EmotionRegistry>

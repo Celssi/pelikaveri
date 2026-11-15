@@ -104,7 +104,7 @@ export default function PdfReader({
   if (loading) {
     return (
       <Flex minH="100dvh" align="center" justify="center">
-        <Spinner color="purple.700" />
+        <Spinner color="accent.emphasis" />
       </Flex>
     );
   }
@@ -126,7 +126,7 @@ export default function PdfReader({
         flex="1"
         minH={0}
         overflow="auto"
-        bg="blackAlpha.100"
+        bg="bg.wash"
         position="relative"
         onScroll={trackPage}
       >
@@ -137,7 +137,7 @@ export default function PdfReader({
         )}
         {!doc && !error && (
           <Flex justify="center" py={16}>
-            <Spinner color="purple.700" />
+            <Spinner color="accent.emphasis" />
           </Flex>
         )}
         {doc && pageWidth > 0 && (

@@ -88,7 +88,7 @@ export default function HomePage() {
         alignItems="center"
         justifyContent="center"
       >
-        <Spinner color="purple.700" />
+        <Spinner color="accent.emphasis" />
       </Box>
     );
   }
@@ -132,27 +132,27 @@ export default function HomePage() {
             <Heading as="h1" size={{ base: 'xl', md: '2xl' }} mb={1}>
               Pelit
             </Heading>
-            <Text color="gray.600" mb={4}>
+            <Text color="fg.muted" mb={4}>
               Valitse peli ja kysy sen säännöistä.
             </Text>
             <VStack align="stretch" gap={2}>
               {loadError && <Alert status="error" title={loadError} />}
               {!games && !loadError && (
                 <Flex justify="center" py={8}>
-                  <Spinner color="purple.700" />
+                  <Spinner color="accent.emphasis" />
                 </Flex>
               )}
               {games?.length === 0 && (
                 <Box
                   borderWidth="1px"
                   borderStyle="dashed"
-                  borderColor="blackAlpha.200"
+                  borderColor="line.strong"
                   borderRadius="2xl"
                   px={4}
                   py={8}
                   textAlign="center"
                 >
-                  <Text color="gray.600">
+                  <Text color="fg.muted">
                     Ei pelejä vielä. Lisää ensimmäinen alta.
                   </Text>
                 </Box>
@@ -165,15 +165,15 @@ export default function HomePage() {
                   gap={3}
                   bg="bg.panel"
                   borderWidth="1px"
-                  borderColor="blackAlpha.100"
+                  borderColor="line"
                   borderRadius="2xl"
                   ps={3}
                   pe={2}
                   py={3}
                   minH="72px"
                   transition="border-color 0.15s, background 0.15s"
-                  _hover={{ borderColor: 'purple.200' }}
-                  _active={{ bg: 'purple.50' }}
+                  _hover={{ borderColor: 'accent.border' }}
+                  _active={{ bg: 'accent.subtle' }}
                 >
                   <Link href={`/games/${game.id}`}>
                     <Flex
@@ -181,8 +181,8 @@ export default function HomePage() {
                       justify="center"
                       boxSize="44px"
                       borderRadius="xl"
-                      bg="purple.100"
-                      color="purple.800"
+                      bg="accent.soft"
+                      color="accent.fg"
                       flexShrink={0}
                     >
                       <BookOpen size={20} />
@@ -196,12 +196,12 @@ export default function HomePage() {
                           <StatusChip status={game.status} />
                         )}
                       </Flex>
-                      <Text color="gray.600" fontSize="sm" mt={0.5}>
+                      <Text color="fg.muted" fontSize="sm" mt={0.5}>
                         {gameSummary(game)}
                       </Text>
                       {game.error && (
                         <Text
-                          color="red.700"
+                          color="fg.error"
                           fontSize="sm"
                           mt={1}
                           lineClamp={2}
@@ -210,7 +210,7 @@ export default function HomePage() {
                         </Text>
                       )}
                     </Box>
-                    <Box color="gray.500" flexShrink={0}>
+                    <Box color="fg.subtle" flexShrink={0}>
                       <ChevronRight size={20} />
                     </Box>
                   </Link>
@@ -223,7 +223,7 @@ export default function HomePage() {
             as="section"
             bg="bg.panel"
             borderWidth="1px"
-            borderColor="blackAlpha.100"
+            borderColor="line"
             borderRadius="2xl"
             p={{ base: 4, md: 5 }}
           >
@@ -232,7 +232,7 @@ export default function HomePage() {
                 <Heading as="h2" size="md">
                   Lisää peli
                 </Heading>
-                <Text color="gray.600" fontSize="sm" mt={0.5}>
+                <Text color="fg.muted" fontSize="sm" mt={0.5}>
                   Anna pelille nimi ja valitse sen sääntökirjat PDF-muodossa.
                 </Text>
               </Box>
@@ -244,7 +244,7 @@ export default function HomePage() {
                 disabled={busy}
                 size="lg"
                 borderRadius="xl"
-                bg="white"
+                bg="bg.field"
               />
               <PdfPicker
                 id="new-game-pdfs"
@@ -261,7 +261,7 @@ export default function HomePage() {
                       gap={2}
                       ps={3}
                       borderRadius="lg"
-                      bg="blackAlpha.50"
+                      bg="bg.wash"
                     >
                       <FileText size={16} style={{ flexShrink: 0 }} />
                       <Text fontSize="sm" lineClamp={1} flex="1" minW={0}>

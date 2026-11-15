@@ -32,8 +32,8 @@ function AssistantMark({ compact = false }: { compact?: boolean }) {
       justify="center"
       boxSize="28px"
       borderRadius="full"
-      bg="purple.100"
-      color="purple.800"
+      bg="accent.soft"
+      color="accent.fg"
       flexShrink={0}
     >
       <BookOpenText size={15} />
@@ -46,7 +46,7 @@ function UserBubble({ text }: { text: string }) {
     <Box
       alignSelf="flex-end"
       maxW="85%"
-      bg="purple.800"
+      bg="accent.bubble"
       color="white"
       borderRadius="2xl"
       borderBottomRightRadius="md"
@@ -69,12 +69,12 @@ function SourceChip({ source, href }: { source: string; href: string | null }) {
       px={3}
       py={href ? 2 : 1}
       borderRadius="full"
-      bg="purple.50"
-      color="purple.900"
+      bg="accent.subtle"
+      color="accent.fg"
       fontSize="xs"
       maxW="100%"
       transition="background 0.15s"
-      _hover={href ? { bg: 'purple.100' } : undefined}
+      _hover={href ? { bg: 'accent.soft' } : undefined}
     >
       <FileText size={12} style={{ flexShrink: 0 }} />
       <Text as="span" lineClamp={1}>
@@ -110,7 +110,7 @@ function AssistantAnswer({
         minW={0}
         bg="bg.panel"
         borderWidth="1px"
-        borderColor="blackAlpha.100"
+        borderColor="line"
         borderRadius="2xl"
         borderTopLeftRadius="md"
         px={{ base: 4, md: 5 }}
@@ -118,8 +118,8 @@ function AssistantAnswer({
       >
         <RichText text={message.text} />
         {sources.length > 0 && (
-          <Box mt={4} pt={3} borderTopWidth="1px" borderColor="blackAlpha.100">
-            <Text fontSize="xs" fontWeight="semibold" color="gray.600" mb={2}>
+          <Box mt={4} pt={3} borderTopWidth="1px" borderColor="line">
+            <Text fontSize="xs" fontWeight="semibold" color="fg.muted" mb={2}>
               Lähteet
             </Text>
             <Flex wrap="wrap" gap={1.5}>
@@ -171,15 +171,15 @@ export function ChatThread({
           justify="center"
           boxSize="56px"
           borderRadius="2xl"
-          bg="purple.100"
-          color="purple.800"
+          bg="accent.soft"
+          color="accent.fg"
         >
           <MessageCircleQuestion size={28} />
         </Flex>
         <Heading as="h2" size="lg">
           Mitä haluat tietää?
         </Heading>
-        <Text color="gray.600" maxW="sm">
+        <Text color="fg.muted" maxW="sm">
           Vastaukset haetaan pelin sääntökirjoista, ja jokaisen vastauksen
           lopussa näkyvät sivut, joihin se perustuu.
         </Text>
@@ -194,7 +194,7 @@ export function ChatThread({
                 px={4}
                 borderRadius="full"
                 bg="bg.panel"
-                borderColor="blackAlpha.200"
+                borderColor="line.strong"
                 fontWeight="medium"
                 onClick={() => onExample(example)}
               >
@@ -225,8 +225,8 @@ export function ChatThread({
           {!echoed && <UserBubble text={pending} />}
           <Flex gap={3} align="center" aria-live="polite">
             <AssistantMark />
-            <Flex align="center" gap={2} color="gray.600" fontSize="sm">
-              <Spinner size="xs" color="purple.700" />
+            <Flex align="center" gap={2} color="fg.muted" fontSize="sm">
+              <Spinner size="xs" color="accent.emphasis" />
               Etsin vastausta sääntökirjoista
             </Flex>
           </Flex>

@@ -27,10 +27,10 @@ a {
   gap: 0.5rem;
   min-height: 48px;
   padding: 0.75rem 1rem;
-  border: 1px dashed #d8b4fe;
+  border: 1px dashed var(--chakra-colors-accent-border);
   border-radius: 0.75rem;
-  background: #faf5ff;
-  color: #3b0764;
+  background: var(--chakra-colors-accent-subtle);
+  color: var(--chakra-colors-accent-fg);
   font-weight: 600;
   text-align: center;
   cursor: pointer;
@@ -40,8 +40,8 @@ a {
 }
 
 .pdf-picker:hover:not(.is-disabled) {
-  background: #f3e8ff;
-  border-color: #c084fc;
+  background: var(--chakra-colors-accent-soft);
+  border-color: var(--chakra-colors-accent-focus);
 }
 
 .pdf-picker.is-disabled {

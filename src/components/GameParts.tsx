@@ -25,7 +25,7 @@ export function RulesButton({
       px={3}
       borderRadius="full"
       bg="bg.panel"
-      borderColor="blackAlpha.200"
+      borderColor="line.strong"
       flexShrink={0}
       onClick={onOpen}
       aria-label={`Sääntökirjat, ${bookCountLabel(count)}`}
@@ -50,7 +50,7 @@ export function GameLoading({ failed }: { failed: boolean }) {
   if (failed) return null;
   return (
     <Flex justify="center" py={16}>
-      <Spinner color="purple.700" />
+      <Spinner color="accent.emphasis" />
     </Flex>
   );
 }
@@ -77,7 +77,7 @@ function ReadingNotice({ progress }: { progress?: ReadingProgress | null }) {
           mt={2}
           h="6px"
           borderRadius="full"
-          bg="blackAlpha.100"
+          bg="bg.wash"
           overflow="hidden"
           role="progressbar"
           aria-valuemin={0}
@@ -87,7 +87,7 @@ function ReadingNotice({ progress }: { progress?: ReadingProgress | null }) {
           <Box
             h="full"
             w={`${share}%`}
-            bg="purple.600"
+            bg="accent.bar"
             transition="width 0.4s"
           />
         </Box>

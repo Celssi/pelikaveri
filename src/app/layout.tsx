@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { Provider } from '@/components/ui/provider';
+import { ThemeColor } from '@/components/ThemeColor';
 import { Toaster } from '@/components/ui/toaster';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PwaUpdater } from '@/components/PwaUpdater';
@@ -88,7 +89,10 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   interactiveWidget: 'resizes-content',
-  themeColor: '#faf6ee',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#faf6ee' },
+    { media: '(prefers-color-scheme: dark)', color: '#15131c' },
+  ],
 };
 
 export default function RootLayout({
@@ -101,6 +105,7 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <Provider>
           <PwaUpdater />
+          <ThemeColor />
           <ErrorBoundary>
             <AuthProvider>{children}</AuthProvider>
             <Toaster />

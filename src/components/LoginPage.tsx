@@ -56,7 +56,7 @@ export default function LoginPage() {
           py={{ base: 10, md: 12 }}
           shadow="sm"
           borderWidth="1px"
-          borderColor="blackAlpha.50"
+          borderColor="line.faint"
         >
           <Image
             src="/icons/icon-192x192.png"
@@ -68,7 +68,7 @@ export default function LoginPage() {
             <Heading as="h1" size="2xl" mb={2}>
               Pelikaveri
             </Heading>
-            <Text color="gray.600">Lautapelien säännöt kysyttävissä</Text>
+            <Text color="fg.muted">Lautapelien säännöt kysyttävissä</Text>
           </Box>
           {error && <Alert status="error" title={error} borderRadius="xl" />}
           <Button
@@ -81,12 +81,12 @@ export default function LoginPage() {
             variant="outline"
             borderRadius="full"
             borderWidth={1}
-            _hover={{ bg: 'gray.50' }}
+            _hover={{ bg: 'bg.wash' }}
           >
             <FcGoogle />
             Kirjaudu Google-tilillä
           </Button>
-          <Text fontSize="sm" color="gray.600" textAlign="center">
+          <Text fontSize="sm" color="fg.muted" textAlign="center">
             Kirjautuminen on rajattu valtuutetuille käyttäjille.
           </Text>
         </VStack>

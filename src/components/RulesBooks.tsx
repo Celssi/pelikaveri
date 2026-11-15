@@ -73,7 +73,7 @@ export function RulesBooks({
             <Drawer.Header pe={14}>
               <Box>
                 <Drawer.Title>Sääntökirjat</Drawer.Title>
-                <Drawer.Description fontSize="sm" color="gray.600" mt={1}>
+                <Drawer.Description fontSize="sm" color="fg.muted" mt={1}>
                   Vastaukset haetaan näistä PDF-tiedostoista. Avaa kirja
                   lukeaksesi sitä.
                 </Drawer.Description>
@@ -82,14 +82,14 @@ export function RulesBooks({
             <Drawer.Body>
               <VStack align="stretch" gap={4}>
                 {pdfs.length === 0 ? (
-                  <Text color="gray.600" fontSize="sm">
+                  <Text color="fg.muted" fontSize="sm">
                     Pelillä ei ole vielä sääntökirjoja.
                   </Text>
                 ) : (
                   <Box
                     bg="bg.panel"
                     borderWidth="1px"
-                    borderColor="blackAlpha.100"
+                    borderColor="line"
                     borderRadius="2xl"
                     overflow="hidden"
                   >
@@ -102,7 +102,7 @@ export function RulesBooks({
                         pe={1}
                         py={1}
                         borderTopWidth={index === 0 ? 0 : '1px'}
-                        borderColor="blackAlpha.100"
+                        borderColor="line"
                       >
                         <Flex
                           asChild
@@ -114,7 +114,7 @@ export function RulesBooks({
                           py={2}
                           minH="56px"
                           borderRadius="xl"
-                          _hover={{ bg: 'blackAlpha.50' }}
+                          _hover={{ bg: 'bg.wash' }}
                         >
                           <Link
                             href={`/games/${gameId}/pdfs/${pdf.id}`}
@@ -125,8 +125,8 @@ export function RulesBooks({
                               justify="center"
                               boxSize="36px"
                               borderRadius="lg"
-                              bg="purple.50"
-                              color="purple.800"
+                              bg="accent.subtle"
+                              color="accent.fg"
                               flexShrink={0}
                             >
                               <FileText size={18} />
@@ -142,14 +142,14 @@ export function RulesBooks({
                               </Text>
                               <Text
                                 fontSize="xs"
-                                color={pdf.error ? 'red.700' : 'gray.600'}
+                                color={pdf.error ? 'fg.error' : 'fg.muted'}
                               >
                                 {pdfStatus(pdf)}
                               </Text>
                             </Box>
                             <ChevronRight
                               size={18}
-                              color="var(--chakra-colors-gray-500)"
+                              color="var(--chakra-colors-fg-subtle)"
                               style={{ flexShrink: 0 }}
                             />
                           </Link>
@@ -193,7 +193,7 @@ export function RulesBooks({
                       <RefreshCw />
                       Käsittele uudelleen
                     </Button>
-                    <Text fontSize="xs" color="gray.600" mt={2}>
+                    <Text fontSize="xs" color="fg.muted" mt={2}>
                       Lukee tekstin ja kuvien tekstin uudestaan. Hyödyllinen,
                       jos vastaukset eivät löydä jotain, mikä kirjassa on.
                     </Text>

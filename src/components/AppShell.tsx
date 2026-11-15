@@ -10,7 +10,16 @@ import {
   Portal,
   Text,
 } from '@chakra-ui/react';
-import { ArrowLeft, EllipsisVertical, LogOut } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  EllipsisVertical,
+  LogOut,
+  Monitor,
+  Moon,
+  Sun,
+} from 'lucide-react';
+import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -23,6 +32,40 @@ export type ShellMenuItem = {
   danger?: boolean;
   onSelect: () => void;
 };
+
+const THEMES = [
+  { value: 'system', label: 'Laitteen mukaan', icon: <Monitor /> },
+  { value: 'light', label: 'Vaalea', icon: <Sun /> },
+  { value: 'dark', label: 'Tumma', icon: <Moon /> },
+];
+
+function ThemeChoice() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <Menu.RadioItemGroup
+      value={theme ?? 'system'}
+      onValueChange={details => setTheme(details.value)}
+    >
+      <Menu.ItemGroupLabel px={2.5} pt={1.5} fontSize="xs" color="fg.muted">
+        Teema
+      </Menu.ItemGroupLabel>
+      {THEMES.map(item => (
+        <Menu.RadioItem
+          key={item.value}
+          value={item.value}
+          minH="44px"
+          borderRadius="lg"
+        >
+          {item.icon}
+          <Menu.ItemText>{item.label}</Menu.ItemText>
+          <Menu.ItemIndicator ms="auto">
+            <Check />
+          </Menu.ItemIndicator>
+        </Menu.RadioItem>
+      ))}
+    </Menu.RadioItemGroup>
+  );
+}
 
 export function AppShell({
   children,
@@ -75,7 +118,7 @@ export function AppShell({
         pb={2}
         minH="60px"
         borderBottomWidth="1px"
-        borderColor="blackAlpha.100"
+        borderColor="line"
         bg="bg.panel"
       >
         {backHref ? (
@@ -115,7 +158,7 @@ export function AppShell({
                 {title}
               </Heading>
               {subtitle && (
-                <Text fontSize="xs" color="gray.600" lineClamp={1}>
+                <Text fontSize="xs" color="fg.muted" lineClamp={1}>
                   {subtitle}
                 </Text>
               )}
@@ -127,6 +170,8 @@ export function AppShell({
 
         {user && (
           <Menu.Root
+            lazyMount
+            unmountOnExit
             positioning={{ placement: 'bottom-end' }}
             onSelect={details => select(details.value)}
           >
@@ -150,7 +195,7 @@ export function AppShell({
                       pt={1.5}
                       pb={2}
                       fontSize="xs"
-                      color="gray.600"
+                      color="fg.muted"
                       lineClamp={1}
                     >
                       {user.email}
@@ -161,7 +206,7 @@ export function AppShell({
                       key={item.value}
                       value={item.value}
                       disabled={item.disabled}
-                      color={item.danger ? 'red.700' : undefined}
+                      color={item.danger ? 'fg.error' : undefined}
                       minH="44px"
                       borderRadius="lg"
                     >
@@ -170,6 +215,8 @@ export function AppShell({
                     </Menu.Item>
                   ))}
                   {menuItems.length > 0 && <Menu.Separator />}
+                  <ThemeChoice />
+                  <Menu.Separator />
                   <Menu.Item value="sign-out" minH="44px" borderRadius="lg">
                     <LogOut />
                     Kirjaudu ulos

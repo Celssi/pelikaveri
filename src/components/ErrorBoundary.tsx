@@ -39,7 +39,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <Text fontSize="xl" fontWeight="semibold">
               Jotain meni pieleen
             </Text>
-            <Text color="gray.600" textAlign="center">
+            <Text color="fg.muted" textAlign="center">
               Sovellus kohtasi odottamattoman virheen. Voit yrittää ladata sivun
               uudelleen.
             </Text>

@@ -101,7 +101,7 @@ export function PdfPage({
           top="50%"
           left="50%"
           transform="translate(-50%, -50%)"
-          color="purple.700"
+          color="accent.emphasis"
           aria-label={`Ladataan sivua ${number}`}
         />
       )}

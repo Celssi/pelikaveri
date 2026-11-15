@@ -98,7 +98,7 @@ export default function GamePage({ id }: { id: string }) {
         alignItems="center"
         justifyContent="center"
       >
-        <Spinner color="purple.700" />
+        <Spinner color="accent.emphasis" />
       </Box>
     );
   }

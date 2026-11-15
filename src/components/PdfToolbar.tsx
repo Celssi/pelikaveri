@@ -27,7 +27,7 @@ export function PdfToolbar({
       gap={1}
       bg="bg.panel"
       borderWidth="1px"
-      borderColor="blackAlpha.200"
+      borderColor="line.strong"
       borderRadius="full"
       px={1.5}
       py={1}
@@ -66,10 +66,10 @@ export function PdfToolbar({
             h="40px"
             textAlign="center"
             borderRadius="lg"
-            bg="white"
+            bg="bg.field"
             px={1}
           />
-          <Text fontSize="sm" color="gray.600" whiteSpace="nowrap">
+          <Text fontSize="sm" color="fg.muted" whiteSpace="nowrap">
             / {total}
           </Text>
         </Flex>

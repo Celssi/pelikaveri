@@ -1,16 +1,16 @@
 import { Box } from '@chakra-ui/react';
 
 const TONE = {
-  ready: { bg: 'purple.50', color: 'purple.800', label: 'Valmis' },
-  processing: { bg: 'orange.50', color: 'orange.800', label: 'Luetaan' },
-  uploading: { bg: 'blackAlpha.50', color: 'gray.700', label: 'Odottaa' },
-  error: { bg: 'red.50', color: 'red.700', label: 'Virhe' },
+  ready: { bg: 'accent.subtle', color: 'accent.fg', label: 'Valmis' },
+  processing: { bg: 'bg.warning', color: 'fg.warning', label: 'Luetaan' },
+  uploading: { bg: 'bg.wash', color: 'fg.muted', label: 'Odottaa' },
+  error: { bg: 'bg.error', color: 'fg.error', label: 'Virhe' },
 } as const;
 
 export function StatusChip({ status }: { status: string }) {
   const tone = TONE[status as keyof typeof TONE] ?? {
-    bg: 'blackAlpha.50',
-    color: 'gray.700',
+    bg: 'bg.wash',
+    color: 'fg.muted',
     label: status,
   };
   return (
