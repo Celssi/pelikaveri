@@ -1,7 +1,6 @@
 import 'server-only';
 import {
   FieldValue,
-  Timestamp,
   type DocumentReference,
   type QueryDocumentSnapshot,
 } from 'firebase-admin/firestore';
@@ -37,10 +36,13 @@ export type RuleChunk = {
 };
 
 function stamp(value: unknown): string | null {
-  if (value instanceof Timestamp) {
-    return value.toDate().toISOString();
+  if (typeof value !== 'object' || value === null || !('toDate' in value)) {
+    return null;
   }
-  return null;
+  const toDate = (value as { toDate?: unknown }).toDate;
+  if (typeof toDate !== 'function') return null;
+  const date = (toDate as () => Date).call(value);
+  return date instanceof Date ? date.toISOString() : null;
 }
 
 function games() {
