@@ -4,7 +4,7 @@ import { deletePdfDoc, getGame, getPdf } from '@/lib/games';
 import { reindexGame } from '@/lib/reindex';
 import { deletePdfFile } from '@/lib/storage';
 
-export const maxDuration = 300;
+export const maxDuration = 900;
 
 export async function DELETE(
   request: NextRequest,

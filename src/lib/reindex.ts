@@ -1,5 +1,6 @@
 import 'server-only';
 import { listPdfs, replaceChunks, updateGame, updatePdf } from '@/lib/games';
+import { readPdfPages } from '@/lib/pageOcr';
 import { chunkPages, pagesFromPdf } from '@/lib/pdf';
 import { downloadPdf } from '@/lib/storage';
 
@@ -21,7 +22,7 @@ export async function reindexGame(gameId: string) {
     pdfs.map(async pdf => {
       try {
         const buffer = await downloadPdf(pdf.gcsPath);
-        const pages = await pagesFromPdf(buffer);
+        const pages = await readPdfPages(buffer, await pagesFromPdf(buffer));
         const parts = chunkPages(pages).map(chunk => ({
           ...chunk,
           source: pdf.name,
@@ -30,8 +31,7 @@ export async function reindexGame(gameId: string) {
           await updatePdf(gameId, pdf.id, {
             status: 'error',
             pageCount: pages.length,
-            error:
-              'PDF:stä ei löytynyt tekstiä. Skannattu sääntökirja tarvitsee tekstikerroksen.',
+            error: 'Kirjasta ei löytynyt tekstiä eikä kuvista sääntöjä.',
           });
           return { parts: [], pageCount: 0, failure: pdf.name };
         }
@@ -62,8 +62,7 @@ export async function reindexGame(gameId: string) {
       status: 'error',
       pageCount: 0,
       chunkCount: 0,
-      error:
-        'Yhdestäkään PDF:stä ei löytynyt tekstiä. Skannattu sääntökirja tarvitsee tekstikerroksen.',
+      error: 'Yhdestäkään kirjasta ei löytynyt tekstiä eikä kuvista sääntöjä.',
     });
     return { status: 'error' as const, pageCount: 0, chunkCount: 0 };
   }

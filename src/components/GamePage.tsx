@@ -166,6 +166,30 @@ export default function GamePage({ id }: { id: string }) {
     }
   };
 
+  const reprocess = async () => {
+    if (
+      !window.confirm(
+        'Käsitelläänkö sääntökirjat uudelleen? Teksti ja kuvien teksti luetaan uudestaan.'
+      )
+    ) {
+      return;
+    }
+    epoch.current += 1;
+    setRulesBusy(true);
+    setError(null);
+    try {
+      await api(`/api/games/${id}/ingest`, { method: 'POST' });
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Sääntökirjojen luku epäonnistui'
+      );
+      await load().catch(() => undefined);
+    } finally {
+      setRulesBusy(false);
+    }
+  };
+
   const ask = async () => {
     const question = text.trim();
     if (question.length < 2) return;
@@ -243,8 +267,10 @@ export default function GamePage({ id }: { id: string }) {
             gameId={id}
             pdfs={pdfs}
             locked={rulesLocked}
+            reprocessing={rulesBusy}
             onAdd={list => void addPdfs(list)}
             onRemove={pdf => void removePdf(pdf)}
+            onReprocess={() => void reprocess()}
           />
           {game?.error && <Alert status="error" title={game.error} />}
           {error && <Alert status="error" title={error} />}

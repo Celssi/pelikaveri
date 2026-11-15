@@ -5,7 +5,12 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
   },
-  serverExternalPackages: ['firebase-admin', '@google-cloud/storage', 'unpdf'],
+  serverExternalPackages: [
+    'firebase-admin',
+    '@google-cloud/storage',
+    'unpdf',
+    '@napi-rs/canvas',
+  ],
   async headers() {
     return [
       {

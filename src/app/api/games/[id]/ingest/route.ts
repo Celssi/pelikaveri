@@ -3,7 +3,7 @@ import { requireAllowedUser } from '@/lib/apiAuth';
 import { getGame, updateGame } from '@/lib/games';
 import { reindexGame } from '@/lib/reindex';
 
-export const maxDuration = 300;
+export const maxDuration = 900;
 
 export async function POST(
   request: NextRequest,
@@ -21,7 +21,7 @@ export async function POST(
     const result = await reindexGame(id);
     if (result.status === 'error') {
       return NextResponse.json(
-        { error: 'PDF:stä ei löytynyt tekstiä.' },
+        { error: 'Kirjoista ei löytynyt tekstiä eikä kuvista sääntöjä.' },
         { status: 422 }
       );
     }

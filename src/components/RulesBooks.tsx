@@ -15,14 +15,18 @@ export function RulesBooks({
   gameId,
   pdfs,
   locked,
+  reprocessing,
   onAdd,
   onRemove,
+  onReprocess,
 }: {
   gameId: string;
   pdfs: RulePdf[];
   locked: boolean;
+  reprocessing: boolean;
   onAdd: (files: File[]) => void;
   onRemove: (pdf: RulePdf) => void;
+  onReprocess: () => void;
 }) {
   return (
     <Box
@@ -82,6 +86,19 @@ export function RulesBooks({
             </Button>
           </Box>
         ))}
+        {pdfs.length > 0 && (
+          <Button
+            variant="outline"
+            minH="44px"
+            borderRadius="xl"
+            disabled={locked}
+            loading={reprocessing}
+            loadingText="Luetaan..."
+            onClick={onReprocess}
+          >
+            Käsittele uudelleen
+          </Button>
+        )}
         <PdfPicker
           id={`game-pdfs-${gameId}`}
           multiple
