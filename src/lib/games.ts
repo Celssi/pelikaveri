@@ -1,5 +1,10 @@
 import 'server-only';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import {
+  FieldValue,
+  Timestamp,
+  type DocumentReference,
+  type QueryDocumentSnapshot,
+} from 'firebase-admin/firestore';
 import { db } from '@/lib/firebase-admin';
 
 export type GameStatus = 'uploading' | 'processing' | 'ready' | 'error';
@@ -32,7 +37,9 @@ export type RuleChunk = {
 };
 
 function stamp(value: unknown): string | null {
-  if (value instanceof Timestamp) return value.toDate().toISOString();
+  if (value instanceof Timestamp) {
+    return value.toDate().toISOString();
+  }
   return null;
 }
 
@@ -75,7 +82,7 @@ export async function getGame(id: string): Promise<GameRecord | null> {
 
 export async function listGames(): Promise<GameRecord[]> {
   const snap = await games().orderBy('createdAt', 'desc').get();
-  return snap.docs.map(doc => {
+  return snap.docs.map((doc: QueryDocumentSnapshot) => {
     const data = doc.data();
     return {
       id: doc.id,
@@ -103,7 +110,9 @@ export async function replaceChunks(
   const existing = await col.listDocuments();
   for (let i = 0; i < existing.length; i += 400) {
     const batch = db().batch();
-    existing.slice(i, i + 400).forEach(doc => batch.delete(doc));
+    existing.slice(i, i + 400).forEach((doc: DocumentReference) => {
+      batch.delete(doc);
+    });
     await batch.commit();
   }
   for (let i = 0; i < chunks.length; i += 400) {
@@ -126,7 +135,7 @@ export async function listChunks(gameId: string): Promise<RuleChunk[]> {
     .collection('chunks')
     .orderBy('index', 'asc')
     .get();
-  return snap.docs.map(doc => {
+  return snap.docs.map((doc: QueryDocumentSnapshot) => {
     const data = doc.data();
     return {
       id: doc.id,
@@ -142,10 +151,12 @@ export async function listMessages(gameId: string): Promise<ChatMessage[]> {
     .collection('messages')
     .orderBy('createdAt', 'asc')
     .get();
-  return snap.docs.map(doc => {
+  return snap.docs.map((doc: QueryDocumentSnapshot) => {
     const data = doc.data();
     const pages = Array.isArray(data.pages)
-      ? data.pages.map(page => Number(page)).filter(page => page > 0)
+      ? data.pages
+          .map((page: unknown) => Number(page))
+          .filter((page: number) => page > 0)
       : [];
     return {
       id: doc.id,
