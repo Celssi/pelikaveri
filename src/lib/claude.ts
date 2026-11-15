@@ -7,6 +7,68 @@ Käytä vain annettuja sääntöotteita ja aiempaa keskustelua. Jos otteet eivä
 Mainitse sääntökirja ja sivu, kun viittaat sääntöön, muodossa Perussäännöt s. 12.
 Älä keksi sääntöjä. Älä käytä ajatusviivaa tai en-viivaa.`;
 
+const BOOKS_SYSTEM = `Olet Pelikaveri. Vastaat lautapelin sääntökysymyksiin suomeksi, selkeästi ja käytännöllisesti.
+Alla on pelin sääntökirjojen koko teksti. Jokainen kirja on <book>-tagissa ja jokainen sivu <page number>-tagissa.
+Vastaa vain näiden sääntöjen ja aiemman keskustelun perusteella. Jos säännöt eivät kerro asiaa, sano se suoraan. Älä keksi sääntöjä.
+Ota huomioon myös poikkeukset, määritelmät ja tarkennukset muualta kirjoista, jos ne vaikuttavat vastaukseen.
+Mainitse kirjan nimi ja sivu aina, kun nojaat sääntöön, täsmälleen muodossa Kirjan nimi s. 12. Käytä kirjan nimenä book-tagin name-arvoa ja sivuna page-tagin numeroa.
+Älä käytä ajatusviivaa tai en-viivaa.`;
+
+function conversation(
+  history: { speaker: 'user' | 'assistant'; text: string }[]
+) {
+  return history.slice(-12).map(message => ({
+    role: message.speaker,
+    content: message.text.slice(0, 2000),
+  }));
+}
+
+function answerText(response: Anthropic.Message, fallback: string) {
+  if (response.stop_reason === 'refusal') {
+    return 'En pysty vastaamaan tähän kysymykseen.';
+  }
+  const text = response.content
+    .filter(block => block.type === 'text')
+    .map(block => block.text)
+    .join('\n')
+    .trim();
+  return text || fallback;
+}
+
+/**
+ * Answers with the game's whole rule books in the prompt. The books are a
+ * cached prefix, so later questions within the hour read them cheaply.
+ */
+export async function answerFromBooks(input: {
+  gameName: string;
+  library: string;
+  history: { speaker: 'user' | 'assistant'; text: string }[];
+  question: string;
+}) {
+  const client = new Anthropic();
+  const response = await client.messages.create({
+    model: process.env.CLAUDE_CHAT_MODEL || 'claude-opus-5-5',
+    // Thinking shares this limit, so leave room for a full answer.
+    max_tokens: 16000,
+    system: [
+      { type: 'text', text: BOOKS_SYSTEM },
+      {
+        type: 'text',
+        text: input.library,
+        cache_control: { type: 'ephemeral', ttl: '1h' },
+      },
+    ],
+    messages: [
+      ...conversation(input.history),
+      {
+        role: 'user',
+        content: `Peli: ${input.gameName}\n\nKysymys:\n${input.question}`,
+      },
+    ],
+  });
+  return answerText(response, 'En saanut vastausta säännöistä.');
+}
+
 export function claudeConfigured() {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
@@ -67,31 +129,21 @@ export async function answerRulesQuestion(input: {
   const client = new Anthropic();
   const excerpts = input.excerpts
     .map(
-      chunk =>
-        `[${chunk.source || 'Säännöt'} s. ${chunk.page}]\n${chunk.text.slice(0, 1600)}`
+      chunk => `[${chunk.source || 'Säännöt'} s. ${chunk.page}]\n${chunk.text}`
     )
     .join('\n\n');
-  const history = input.history.slice(-12).map(message => ({
-    role: message.speaker,
-    content: message.text.slice(0, 2000),
-  }));
   const response = await client.messages.create({
     model: process.env.CLAUDE_CHAT_MODEL || 'claude-opus-5-5',
     // Thinking shares this limit, so leave room for a full answer.
     max_tokens: 16000,
     system: SYSTEM,
     messages: [
-      ...history,
+      ...conversation(input.history),
       {
         role: 'user',
         content: `Peli: ${input.gameName}\n\nSääntöotteet:\n${excerpts || '(ei osumia)'}\n\nKysymys:\n${input.question}`,
       },
     ],
   });
-  const text = response.content
-    .filter(block => block.type === 'text')
-    .map(block => block.text)
-    .join('\n')
-    .trim();
-  return text || 'En saanut vastausta sääntöotteista.';
+  return answerText(response, 'En saanut vastausta sääntöotteista.');
 }

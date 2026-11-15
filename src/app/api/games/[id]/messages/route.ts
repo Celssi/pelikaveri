@@ -1,20 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
-import {
-  answerRulesQuestion,
-  claudeConfigured,
-  searchTermsFor,
-} from '@/lib/claude';
-import {
-  addMessage,
-  clearMessages,
-  getGame,
-  listChunks,
-  listMessages,
-} from '@/lib/games';
-import { searchChunks } from '@/lib/retrieve';
+import { answerQuestion } from '@/lib/answer';
+import { claudeConfigured } from '@/lib/claude';
+import { addMessage, clearMessages, getGame, listMessages } from '@/lib/games';
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 export async function DELETE(
   request: NextRequest,
@@ -78,41 +68,18 @@ export async function POST(
     text,
     authorEmail: auth.email,
   });
-  const conversation = history.map(message => ({
-    speaker: message.speaker,
-    text: message.text,
-  }));
-  // Search terms let a Finnish question find English rule text. If Claude
-  // cannot give them, the question's own words are still searched.
-  const [chunks, terms] = await Promise.all([
-    listChunks(id),
-    searchTermsFor({
-      gameName: game.name,
-      history: conversation,
-      question: text,
-    }).catch(() => []),
-  ]);
-  const excerpts = searchChunks(text, chunks, 8, terms);
-  const pages = [...new Set(excerpts.map(chunk => chunk.page))];
-  const sources = [
-    ...new Set(
-      excerpts.map(chunk => `${chunk.source || 'Säännöt'} s. ${chunk.page}`)
-    ),
-  ];
   try {
-    const answer = await answerRulesQuestion({
+    const answer = await answerQuestion({
+      gameId: id,
       gameName: game.name,
-      history: conversation,
+      history: history.map(message => ({
+        speaker: message.speaker,
+        text: message.text,
+      })),
       question: text,
-      excerpts,
     });
-    await addMessage(id, {
-      speaker: 'assistant',
-      text: answer,
-      pages,
-      sources,
-    });
-    return NextResponse.json({ text: answer, pages, sources });
+    await addMessage(id, { speaker: 'assistant', ...answer });
+    return NextResponse.json(answer);
   } catch {
     await addMessage(id, {
       speaker: 'assistant',
