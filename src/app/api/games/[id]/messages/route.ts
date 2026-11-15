@@ -1,0 +1,83 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAllowedUser } from '@/lib/apiAuth';
+import { answerRulesQuestion, claudeConfigured } from '@/lib/claude';
+import { addMessage, getGame, listChunks, listMessages } from '@/lib/games';
+import { searchChunks } from '@/lib/retrieve';
+
+export const maxDuration = 120;
+
+export async function POST(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAllowedUser(request);
+  if ('error' in auth && auth.error) return auth.error;
+  const { id } = await context.params;
+  const game = await getGame(id);
+  if (!game) {
+    return NextResponse.json({ error: 'Peliä ei löydy' }, { status: 404 });
+  }
+  if (game.status !== 'ready') {
+    return NextResponse.json(
+      { error: 'Säännöt eivät ole vielä valmiit.' },
+      { status: 409 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Virheellinen pyyntö' }, { status: 400 });
+  }
+  const text =
+    body && typeof body === 'object' && 'text' in body
+      ? String((body as { text: unknown }).text ?? '').trim()
+      : '';
+  if (text.length < 2 || text.length > 2000) {
+    return NextResponse.json(
+      { error: 'Kirjoita kysymys, 2-2000 merkkiä.' },
+      { status: 400 }
+    );
+  }
+  if (!claudeConfigured()) {
+    return NextResponse.json(
+      { error: 'Claude ei ole käytössä.' },
+      { status: 503 }
+    );
+  }
+
+  const history = await listMessages(id);
+  await addMessage(id, {
+    speaker: 'user',
+    text,
+    authorEmail: auth.email,
+  });
+  const chunks = await listChunks(id);
+  const excerpts = searchChunks(text, chunks);
+  const pages = [...new Set(excerpts.map(chunk => chunk.page))];
+  try {
+    const answer = await answerRulesQuestion({
+      gameName: game.name,
+      history: history.map(message => ({
+        speaker: message.speaker,
+        text: message.text,
+      })),
+      question: text,
+      excerpts,
+    });
+    await addMessage(id, {
+      speaker: 'assistant',
+      text: answer,
+      pages,
+    });
+    return NextResponse.json({ text: answer, pages });
+  } catch {
+    await addMessage(id, {
+      speaker: 'assistant',
+      text: 'Vastaus epäonnistui. Yritä kysyä uudelleen.',
+      pages: [],
+    });
+    return NextResponse.json({ error: 'Vastaus epäonnistui' }, { status: 502 });
+  }
+}
