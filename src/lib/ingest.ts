@@ -49,9 +49,17 @@ async function loadBook(path: string) {
   return cachedBook.buffer;
 }
 
+// Some books paint every page over a background picture of 20 megapixels.
+// Decoding those for each page used up all memory, and they hold no rules,
+// so pictures this large are skipped. Smaller pictures are still read.
+const MAX_IMAGE_PIXELS = 10_000_000;
+
 async function openBook(path: string) {
   const buffer = await loadBook(path);
-  return getDocumentProxy(new Uint8Array(buffer));
+  return getDocumentProxy(new Uint8Array(buffer), {
+    maxImageSize: MAX_IMAGE_PIXELS,
+    verbosity: 0,
+  });
 }
 
 function progress(
@@ -92,24 +100,23 @@ export async function startIngest(
 
   const targets =
     mode === 'all' ? pdfs : pdfs.filter(pdf => pdf.status !== 'ready');
-  const opened = await Promise.all(
-    targets.map(async pdf => {
-      try {
-        const buffer = await downloadPdf(pdf.gcsPath);
-        const book = await getDocumentProxy(new Uint8Array(buffer));
-        const pages = book.numPages;
-        await book.loadingTask.destroy();
-        await updatePdf(gameId, pdf.id, { status: 'processing', error: null });
-        return { id: pdf.id, pages };
-      } catch {
-        await updatePdf(gameId, pdf.id, {
-          status: 'error',
-          error: 'Sääntökirjaa ei voitu avata.',
-        });
-        return null;
-      }
-    })
-  );
+  // One book at a time, so several large books are not in memory at once.
+  const opened: ({ id: string; pages: number } | null)[] = [];
+  for (const pdf of targets) {
+    try {
+      const book = await openBook(pdf.gcsPath);
+      const pages = book.numPages;
+      await book.loadingTask.destroy();
+      await updatePdf(gameId, pdf.id, { status: 'processing', error: null });
+      opened.push({ id: pdf.id, pages });
+    } catch {
+      await updatePdf(gameId, pdf.id, {
+        status: 'error',
+        error: 'Sääntökirjaa ei voitu avata.',
+      });
+      opened.push(null);
+    }
+  }
   const readable = opened.filter(item => item !== null);
   const pageCounts = Object.fromEntries(
     readable.map(item => [item.id, item.pages])
@@ -190,6 +197,8 @@ async function readPages(
     while (ingest.pdfIndex < ingest.pdfIds.length && Date.now() < deadline) {
       const page = ingest.nextPage;
       batch.push({ page, text: await readPage(book, page) });
+      // Drops the decoded pictures and fonts of the page just read.
+      await book.cleanup();
       ingest.pagesDone += 1;
       const next = nextCursor(ingest, pages);
       const finished = next.pdfIndex !== ingest.pdfIndex;
