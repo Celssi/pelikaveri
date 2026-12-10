@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "node scripts/update-cache-version.js pelikaveri && next build --turbopack",
-    "build:docker": "node scripts/update-cache-version.js pelikaveri && next build --turbopack",
+    "build": "next build --turbopack",
+    "build:docker": "next build --turbopack",
     "start": "next start",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

@@ -1,3 +1,4 @@
+// Replaced on each response with the Cloud Run revision (see /api/pwa-sw).
 const CACHE_NAME = 'pelikaveri-v2026-11-15T12-48-01-345Z';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
@@ -10,20 +11,35 @@ const PRECACHE_URLS = [
   '/apple-touch-icon.png',
 ];
 
+let updating = false;
+
 self.addEventListener('install', event => {
+  // An update (a worker is already active) reloads open windows.
+  updating = Boolean(self.registration.active);
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then(cache => cache.addAll(PRECACHE_URLS))
-      .then(() => {
-        // First install activates immediately. Updates wait for the page
-        // (prompt or SKIP_WAITING) so a dismissed update is not applied mid-session.
-        if (!self.registration.active) {
-          return self.skipWaiting();
-        }
-      })
+      .then(cache =>
+        Promise.all(
+          PRECACHE_URLS.map(url => cache.add(url).catch(() => undefined))
+        )
+      )
+      .then(() => self.skipWaiting())
   );
 });
+
+function reloadOpenClients() {
+  return self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then(clients =>
+      Promise.all(
+        clients.map(client => {
+          if (!client.navigate) return undefined;
+          return client.navigate(client.url).catch(() => undefined);
+        })
+      )
+    );
+}
 
 self.addEventListener('activate', event => {
   event.waitUntil(
@@ -37,6 +53,9 @@ self.addEventListener('activate', event => {
         )
       )
       .then(() => self.clients.claim())
+      .then(() => {
+        if (updating) return reloadOpenClients();
+      })
   );
 });
 
@@ -78,9 +97,9 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate' || request.destination === 'document') {
     event.respondWith(
-      fetch(request)
-        .then(response => response)
-        .catch(() => caches.match(OFFLINE_URL).then(cached => cached || caches.match('/')))
+      fetch(request, { cache: 'no-store' }).catch(() =>
+        caches.match(OFFLINE_URL).then(cached => cached || Response.error())
+      )
     );
     return;
   }
