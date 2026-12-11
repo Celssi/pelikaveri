@@ -2,6 +2,7 @@
 
 import { Box, Flex, IconButton, Textarea } from '@chakra-ui/react';
 import { ArrowUp } from 'lucide-react';
+import type { Ref } from 'react';
 
 export function QuestionComposer({
   value,
@@ -10,6 +11,7 @@ export function QuestionComposer({
   placeholder,
   onChange,
   onAsk,
+  fieldRef,
 }: {
   value: string;
   busy: boolean;
@@ -17,6 +19,8 @@ export function QuestionComposer({
   placeholder: string;
   onChange: (value: string) => void;
   onAsk: () => void;
+  /** Lets the owner place the cursor, for instance in a draft question. */
+  fieldRef?: Ref<HTMLTextAreaElement>;
 }) {
   const canSend = !disabled && !busy && value.trim().length >= 2;
   return (
@@ -43,6 +47,7 @@ export function QuestionComposer({
           button sits centred on it and stays at the bottom as text grows. */}
       <Box flex="1" minW={0}>
         <Textarea
+          ref={fieldRef}
           value={value}
           onChange={event => onChange(event.target.value)}
           placeholder={placeholder}
