@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { ScoredChunk } from '@/lib/retrieve';
 import { parseSearchTerms } from '@/lib/searchTerms';
+import { historyForModel, type HistoryTurn } from '@/lib/history';
 
 const SYSTEM = `Olet Pelikaveri. Vastaat lautapelin sääntökysymyksiin suomeksi, selkeästi ja käytännöllisesti.
 Käytä vain annettuja sääntöotteita ja aiempaa keskustelua. Jos otteet eivät kata kysymystä, sano se suoraan.
@@ -15,10 +16,8 @@ Ota huomioon myös poikkeukset, määritelmät ja tarkennukset muualta kirjoista
 Mainitse kirjan nimi ja sivu aina, kun nojaat sääntöön, täsmälleen muodossa Kirjan nimi s. 12. Käytä kirjan nimenä book-tagin name-arvoa ja sivuna page-tagin numeroa.
 Älä käytä ajatusviivaa tai en-viivaa.`;
 
-function conversation(
-  history: { speaker: 'user' | 'assistant'; text: string }[]
-) {
-  return history.slice(-12).map(message => ({
+function conversation(history: HistoryTurn[]) {
+  return historyForModel(history).map(message => ({
     role: message.speaker,
     content: message.text.slice(0, 2000),
   }));
@@ -48,7 +47,7 @@ export async function answerFromBooks(input: {
   expansions?: string;
   /** Excerpts from expansions too large to send whole. */
   excerpts?: ScoredChunk[];
-  history: { speaker: 'user' | 'assistant'; text: string }[];
+  history: HistoryTurn[];
   question: string;
 }) {
   const client = new Anthropic();
@@ -101,7 +100,7 @@ Use the earlier conversation to understand short follow-up questions.`;
  */
 export async function searchTermsFor(input: {
   gameName: string;
-  history: { speaker: 'user' | 'assistant'; text: string }[];
+  history: HistoryTurn[];
   question: string;
 }) {
   const client = new Anthropic();
@@ -139,7 +138,7 @@ export async function searchTermsFor(input: {
 
 export async function answerRulesQuestion(input: {
   gameName: string;
-  history: { speaker: 'user' | 'assistant'; text: string }[];
+  history: HistoryTurn[];
   question: string;
   excerpts: ScoredChunk[];
 }) {

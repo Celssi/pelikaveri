@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
 import { answerQuestion } from '@/lib/answer';
 import { claudeConfigured } from '@/lib/claude';
+import { historyForModel } from '@/lib/history';
 import { addMessage, clearMessages, getGame, listMessages } from '@/lib/games';
 
 export const maxDuration = 300;
@@ -45,10 +46,21 @@ export async function POST(
   } catch {
     return NextResponse.json({ error: 'Virheellinen pyyntö' }, { status: 400 });
   }
-  const text =
-    body && typeof body === 'object' && 'text' in body
-      ? String((body as { text: unknown }).text ?? '').trim()
-      : '';
+  const requested = (body && typeof body === 'object' ? body : {}) as {
+    text?: unknown;
+    divider?: unknown;
+  };
+  if (requested.divider === true) {
+    // "Uusi kysymys": a divider marks a fresh start in the thread but is
+    // not a question, so no answer is asked for.
+    await addMessage(id, {
+      kind: 'divider',
+      speaker: 'user',
+      text: 'Uusi kysymys',
+    });
+    return NextResponse.json({ ok: true, divider: true });
+  }
+  const text = String(requested.text ?? '').trim();
   if (text.length < 2 || text.length > 2000) {
     return NextResponse.json(
       { error: 'Kirjoita kysymys, 2-2000 merkkiä.' },
@@ -72,10 +84,15 @@ export async function POST(
     const answer = await answerQuestion({
       gameId: id,
       gameName: game.name,
-      history: history.map(message => ({
-        speaker: message.speaker,
-        text: message.text,
-      })),
+      // Everything after the newest divider, so an old conversation never
+      // leaks into the new question.
+      history: historyForModel(
+        history.map(message => ({
+          speaker: message.speaker,
+          text: message.text,
+          kind: message.kind,
+        }))
+      ),
       question: text,
     });
     await addMessage(id, { speaker: 'assistant', ...answer });

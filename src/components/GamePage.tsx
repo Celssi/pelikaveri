@@ -1,17 +1,18 @@
 'use client';
 
 import { Box, Container, Spinner } from '@chakra-ui/react';
-import { RotateCcw } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowRightLeft, RotateCcw } from 'lucide-react';
+import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { uploadRulePdfs } from '@/lib/uploadRules';
 import { startReading } from '@/lib/readingClient';
 import { useReading } from '@/lib/useReading';
+import { useChat } from '@/lib/useChat';
 import { AppShell } from '@/components/AppShell';
 import { GameIcon } from '@/components/GameIcon';
 import { IconSettings } from '@/components/IconSettings';
-import { ChatThread, type ChatMessage } from '@/components/ChatThread';
+import { ChatThread } from '@/components/ChatThread';
 import { QuestionComposer } from '@/components/QuestionComposer';
 import {
   RulesBooks,
@@ -28,66 +29,26 @@ export default function GamePage({ id }: { id: string }) {
   const { user, loading } = useAuth();
   const [game, setGame] = useState<Game | null>(null);
   const [pdfs, setPdfs] = useState<RulePdf[]>([]);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [clearing, setClearing] = useState(false);
   const [rulesBusy, setRulesBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const bottom = useRef<HTMLDivElement>(null);
-  const epoch = useRef(0);
 
-  const load = async () => {
-    const token = ++epoch.current;
-    const data = await api<{
-      game: Game;
-      messages: ChatMessage[];
-      pdfs: RulePdf[];
-    }>(`/api/games/${id}`);
-    if (token !== epoch.current) return;
-    setGame(data.game);
-    setMessages(data.messages);
-    setPdfs(data.pdfs);
-  };
-
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-    const pull = () => {
-      const token = epoch.current;
-      return api<{ game: Game; messages: ChatMessage[]; pdfs: RulePdf[] }>(
-        `/api/games/${id}`
-      )
-        .then(data => {
-          if (!active || token !== epoch.current) return;
-          setGame(data.game);
-          setMessages(data.messages);
-          setPdfs(data.pdfs);
-          setLoadError(null);
-        })
-        .catch(err => {
-          if (!active) return;
-          setLoadError(
-            err instanceof Error ? err.message : 'Pelin lataus epäonnistui'
-          );
-        });
-    };
-    void pull();
-    const timer = window.setInterval(() => {
-      void pull();
-    }, 4000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [user, id]);
-
-  useEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length, pending]);
+  const {
+    messages,
+    text,
+    setText,
+    busy,
+    pending,
+    clearing,
+    error,
+    setError,
+    loadError,
+    bottom,
+    epoch,
+    load,
+    ask,
+    newQuestion,
+    resetChat,
+  } = useChat(id, Boolean(user), game?.status === 'ready', setGame, setPdfs);
 
   useReading(id, Boolean(user) && game?.status === 'processing', {
     onProgress: progress =>
@@ -186,19 +147,6 @@ export default function GamePage({ id }: { id: string }) {
       });
   };
 
-  const resetChat = () => {
-    if (!window.confirm('Nollataanko keskustelu? Sääntökirjat säilyvät.')) {
-      return;
-    }
-    epoch.current += 1;
-    setText('');
-    void run(
-      () => api(`/api/games/${id}/messages`, { method: 'DELETE' }),
-      'Keskustelun nollaus epäonnistui',
-      setClearing
-    );
-  };
-
   const reprocess = () => {
     const question =
       'Käsitelläänkö sääntökirjat uudelleen? Teksti ja kuvien teksti luetaan uudestaan.';
@@ -209,29 +157,6 @@ export default function GamePage({ id }: { id: string }) {
       'Sääntökirjojen luku epäonnistui',
       setRulesBusy
     );
-  };
-
-  const ask = async (asked?: string) => {
-    const question = (asked ?? text).trim();
-    if (question.length < 2 || busy) return;
-    setBusy(true);
-    setPending(question);
-    setError(null);
-    setText('');
-    try {
-      await api(`/api/games/${id}/messages`, {
-        method: 'POST',
-        body: JSON.stringify({ text: question }),
-      });
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Kysymys epäonnistui');
-      setText(current => current || question);
-      await load().catch(() => undefined);
-    } finally {
-      setPending(null);
-      setBusy(false);
-    }
   };
 
   return (
@@ -245,6 +170,13 @@ export default function GamePage({ id }: { id: string }) {
         <RulesButton count={pdfs.length} onOpen={() => setRulesOpen(true)} />
       }
       menuItems={[
+        {
+          value: 'new-question',
+          label: 'Uusi kysymys',
+          icon: <ArrowRightLeft />,
+          disabled: !ready || busy || clearing,
+          onSelect: () => void newQuestion(),
+        },
         {
           value: 'reset',
           label: 'Nollaa keskustelu',

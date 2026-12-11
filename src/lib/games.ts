@@ -63,8 +63,11 @@ export function publicPdf(pdf: RulePdf) {
   };
 }
 
+export type ChatMessageKind = 'message' | 'divider';
+
 export type ChatMessage = {
   id: string;
+  kind: ChatMessageKind;
   speaker: 'user' | 'assistant';
   text: string;
   authorEmail: string | null;
@@ -287,6 +290,7 @@ export async function listMessages(gameId: string): Promise<ChatMessage[]> {
       : [];
     return {
       id: doc.id,
+      kind: data.kind === 'divider' ? 'divider' : 'message',
       speaker: data.speaker === 'assistant' ? 'assistant' : 'user',
       text: String(data.text ?? ''),
       authorEmail:
@@ -315,6 +319,7 @@ export async function clearMessages(gameId: string) {
 export async function addMessage(
   gameId: string,
   message: {
+    kind?: ChatMessageKind;
     speaker: 'user' | 'assistant';
     text: string;
     authorEmail?: string | null;
@@ -324,6 +329,7 @@ export async function addMessage(
 ) {
   const ref = games().doc(gameId).collection('messages').doc();
   await ref.set({
+    kind: message.kind ?? 'message',
     speaker: message.speaker,
     text: message.text,
     authorEmail: message.authorEmail ?? null,

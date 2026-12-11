@@ -8,4 +8,3 @@ export async function GET() {
   await connection();
   return serviceWorkerResponse();
 }
-

@@ -7,6 +7,7 @@ import { RichText } from '@/components/RichText';
 
 export type ChatMessage = {
   id: string;
+  kind?: 'message' | 'divider';
   speaker: 'user' | 'assistant';
   text: string;
   pages: number[];
@@ -37,6 +38,23 @@ function AssistantMark({ compact = false }: { compact?: boolean }) {
       flexShrink={0}
     >
       <BookOpenText size={15} />
+    </Flex>
+  );
+}
+
+function Divider({ text }: { text: string }) {
+  return (
+    <Flex align="center" gap={3} py={1} role="separator">
+      <Box flex="1" h="1px" bg="line" />
+      <Text
+        fontSize="xs"
+        fontWeight="semibold"
+        color="fg.muted"
+        whiteSpace="nowrap"
+      >
+        {text}
+      </Text>
+      <Box flex="1" h="1px" bg="line" />
     </Flex>
   );
 }
@@ -210,7 +228,9 @@ export function ChatThread({
   return (
     <Flex direction="column" gap={5}>
       {messages.map(message =>
-        message.speaker === 'user' ? (
+        message.kind === 'divider' ? (
+          <Divider key={message.id} text={message.text} />
+        ) : message.speaker === 'user' ? (
           <UserBubble key={message.id} text={message.text} />
         ) : (
           <AssistantAnswer
