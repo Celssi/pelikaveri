@@ -1,12 +1,13 @@
 'use client';
 
-import { Box, Container, Spinner } from '@chakra-ui/react';
+import { Box, CloseButton, Container, Spinner } from '@chakra-ui/react';
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { uploadRulePdfs } from '@/lib/uploadRules';
 import { startReading } from '@/lib/readingClient';
+import { takeAskDraft } from '@/lib/askDraft';
 import { useReading } from '@/lib/useReading';
 import { AppShell } from '@/components/AppShell';
 import { GameIcon } from '@/components/GameIcon';
@@ -39,17 +40,28 @@ export default function GamePage({ id }: { id: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const epoch = useRef(0);
+  const field = useRef<HTMLTextAreaElement>(null);
   const [asked, setAsked] = useState(false);
 
   // A question started from an open rule book page arrives as a draft. It
-  // replaces whatever the player was writing, and the cursor lands at its end
-  // so they can finish the sentence and send it themselves.
+  // replaces whatever the player was writing, so the sentence they see is one
+  // they can finish and send themselves.
   useEffect(() => {
     const draft = takeAskDraft();
     if (!draft) return;
     setText(draft);
     setAsked(true);
   }, []);
+
+  // The field stays out of reach while the game loads. Once it accepts
+  // questions, put the cursor after the sentence so writing can start.
+  useEffect(() => {
+    if (!asked || game?.status !== 'ready') return;
+    const input = field.current;
+    if (!input) return;
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }, [asked, game?.status]);
 
   const load = async () => {
     const token = ++epoch.current;
@@ -289,6 +301,22 @@ export default function GamePage({ id }: { id: string }) {
           ) : (
             <GameLoading failed={Boolean(problem)} />
           )}
+          {asked && (
+            <Alert
+              status="info"
+              borderRadius="xl"
+              title="Sääntösivulta tullut kysymys on valmiina chat-kentässä."
+              endElement={
+                <CloseButton
+                  size="sm"
+                  aria-label="Piilota ohje"
+                  onClick={() => setAsked(false)}
+                />
+              }
+            >
+              Lause tuli avoimelta sivulta. Muuta sitä vapaasti ennen lähetystä.
+            </Alert>
+          )}
           {problem && (
             <Alert status="error" borderRadius="xl" title={problem} />
           )}
@@ -304,6 +332,7 @@ export default function GamePage({ id }: { id: string }) {
             placeholder={ready ? 'Kysy säännöistä' : 'Odotetaan sääntökirjoja'}
             onChange={setText}
             onAsk={() => void ask()}
+            fieldRef={field}
           />
         </Container>
       </Box>
