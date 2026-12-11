@@ -1,7 +1,6 @@
 'use client';
 
-import { Box, CloseButton, Container, Spinner } from '@chakra-ui/react';
-import { RotateCcw } from 'lucide-react';
+import { Box, Spinner } from '@chakra-ui/react';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
@@ -9,21 +8,11 @@ import { uploadRulePdfs } from '@/lib/uploadRules';
 import { startReading } from '@/lib/readingClient';
 import { takeAskDraft } from '@/lib/askDraft';
 import { useReading } from '@/lib/useReading';
-import { AppShell } from '@/components/AppShell';
-import { GameIcon } from '@/components/GameIcon';
-import { IconSettings } from '@/components/IconSettings';
-import { ChatThread, type ChatMessage } from '@/components/ChatThread';
-import { QuestionComposer } from '@/components/QuestionComposer';
-import {
-  RulesBooks,
-  type BookSettings,
-  type RulePdf,
-} from '@/components/RulesBooks';
+import { GamePlay } from '@/components/GamePlay';
+import { type ChatMessage } from '@/components/ChatThread';
+import { type BookSettings, type RulePdf } from '@/components/RulesBooks';
 import LoginPage from '@/components/LoginPage';
-import { Alert } from '@/components/ui/alert';
-import { GameLoading, GameNotices, RulesButton } from '@/components/GameParts';
-import { gameSubtitle, type Game } from '@/lib/gameLabels';
-import { resolveSource } from '@/lib/sourceLink';
+import { type Game } from '@/lib/gameLabels';
 
 export default function GamePage({ id }: { id: string }) {
   const { user, loading } = useAuth();
@@ -134,12 +123,7 @@ export default function GamePage({ id }: { id: string }) {
   if (!user) return <LoginPage />;
 
   const rulesLocked = rulesBusy || game?.status === 'processing';
-  const ready = game?.status === 'ready';
   const problem = error ?? loadError;
-  const sourceHref = (source: string) => {
-    const link = resolveSource(source, pdfs);
-    return link ? `/games/${id}/pdfs/${link.pdfId}?page=${link.page}` : null;
-  };
 
   /** Runs a change, shows its error and always reloads the game. */
   const run = async (
@@ -258,103 +242,33 @@ export default function GamePage({ id }: { id: string }) {
   };
 
   return (
-    <AppShell
-      fill
-      backHref="/"
-      title={game?.name ?? 'Peli'}
-      icon={<GameIcon gameId={id} version={game?.iconVersion} size={36} />}
-      subtitle={gameSubtitle(game, pdfs.length)}
-      actions={
-        <RulesButton count={pdfs.length} onOpen={() => setRulesOpen(true)} />
-      }
-      menuItems={[
-        {
-          value: 'reset',
-          label: 'Nollaa keskustelu',
-          icon: <RotateCcw />,
-          disabled: messages.length === 0 || busy || clearing,
-          onSelect: resetChat,
-        },
-      ]}
-    >
-      <Box flex="1" minH={0} overflowY="auto">
-        <Container
-          maxW="2xl"
-          px={{ base: 4, md: 6 }}
-          pt={{ base: 4, md: 6 }}
-          pb={4}
-          display="flex"
-          flexDirection="column"
-          gap={4}
-        >
-          {game ? (
-            <>
-              <GameNotices game={game} onAddRules={() => setRulesOpen(true)} />
-              <ChatThread
-                messages={messages}
-                pending={pending}
-                canAsk={ready}
-                sourceHref={sourceHref}
-                onExample={question => void ask(question)}
-              />
-            </>
-          ) : (
-            <GameLoading failed={Boolean(problem)} />
-          )}
-          {asked && (
-            <Alert
-              status="info"
-              borderRadius="xl"
-              title="Sääntösivulta tullut kysymys on valmiina chat-kentässä."
-              endElement={
-                <CloseButton
-                  size="sm"
-                  aria-label="Piilota ohje"
-                  onClick={() => setAsked(false)}
-                />
-              }
-            >
-              Lause tuli avoimelta sivulta. Muuta sitä vapaasti ennen lähetystä.
-            </Alert>
-          )}
-          {problem && (
-            <Alert status="error" borderRadius="xl" title={problem} />
-          )}
-          <div ref={bottom} />
-        </Container>
-      </Box>
-      <Box className="composer" flexShrink={0} pt={2} bg="bg.canvas">
-        <Container maxW="2xl" px={{ base: 3, md: 6 }}>
-          <QuestionComposer
-            value={text}
-            busy={busy}
-            disabled={!ready}
-            placeholder={ready ? 'Kysy säännöistä' : 'Odotetaan sääntökirjoja'}
-            onChange={setText}
-            onAsk={() => void ask()}
-            fieldRef={field}
-          />
-        </Container>
-      </Box>
-      <RulesBooks
-        gameId={id}
-        pdfs={pdfs}
-        open={rulesOpen}
-        locked={rulesLocked}
-        reprocessing={rulesBusy}
-        onOpenChange={setRulesOpen}
-        onAdd={list => void addPdfs(list)}
-        onRemove={removePdf}
-        onChange={changeBook}
-        onReprocess={reprocess}
-      >
-        <IconSettings
-          gameId={id}
-          iconVersion={game?.iconVersion}
-          onChanged={() => void load().catch(() => undefined)}
-          onError={setError}
-        />
-      </RulesBooks>
-    </AppShell>
+    <GamePlay
+      id={id}
+      game={game}
+      pdfs={pdfs}
+      messages={messages}
+      pending={pending}
+      text={text}
+      busy={busy}
+      clearing={clearing}
+      rulesOpen={rulesOpen}
+      rulesLocked={rulesLocked}
+      rulesBusy={rulesBusy}
+      asked={asked}
+      problem={problem}
+      bottom={bottom}
+      field={field}
+      onText={setText}
+      onAsk={question => void ask(question)}
+      onReset={resetChat}
+      onRulesOpen={setRulesOpen}
+      onDismissAsked={() => setAsked(false)}
+      onAdd={list => void addPdfs(list)}
+      onRemove={removePdf}
+      onChange={changeBook}
+      onReprocess={reprocess}
+      onIconChanged={() => void load().catch(() => undefined)}
+      onIconError={setError}
+    />
   );
 }

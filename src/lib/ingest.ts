@@ -104,6 +104,8 @@ export async function startIngest(
   const opened: ({ id: string; pages: number } | null)[] = [];
   for (const pdf of targets) {
     try {
+      // One book at a time: this PDF is destroyed before the next one is opened.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       const book = await openBook(pdf.gcsPath);
       const pages = book.numPages;
       await book.loadingTask.destroy();
