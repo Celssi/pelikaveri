@@ -39,6 +39,17 @@ export default function GamePage({ id }: { id: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const epoch = useRef(0);
+  const [asked, setAsked] = useState(false);
+
+  // A question started from an open rule book page arrives as a draft. It
+  // replaces whatever the player was writing, and the cursor lands at its end
+  // so they can finish the sentence and send it themselves.
+  useEffect(() => {
+    const draft = takeAskDraft();
+    if (!draft) return;
+    setText(draft);
+    setAsked(true);
+  }, []);
 
   const load = async () => {
     const token = ++epoch.current;

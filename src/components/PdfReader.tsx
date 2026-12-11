@@ -1,6 +1,7 @@
 'use client';
 
 import { Box, Flex, Spinner } from '@chakra-ui/react';
+import { useRouter } from 'next/navigation';
 import {
   useCallback,
   useEffect,
@@ -16,6 +17,8 @@ import { PdfPage } from '@/components/PdfPage';
 import { PdfToolbar } from '@/components/PdfToolbar';
 import LoginPage from '@/components/LoginPage';
 import { Alert } from '@/components/ui/alert';
+import { askFromPage } from '@/lib/askFromPage';
+import { saveAskDraft } from '@/lib/askDraft';
 
 const GUTTER = 24;
 const MAX_WIDTH = 900;
@@ -30,6 +33,7 @@ export default function PdfReader({
   startPage: number;
 }) {
   const { user, loading } = useAuth();
+  const router = useRouter();
   const { doc, ratio = 1.414, error } = usePdfDocument(user, gameId, pdfId);
   const [name, setName] = useState('Sääntökirja');
   const [current, setCurrent] = useState(startPage);
@@ -99,6 +103,20 @@ export default function PdfReader({
       currentRef.current = page;
       setCurrent(page);
     }
+  };
+
+  /**
+   * Hands the question to the game page, which owns the chat field, and shows
+   * the game instead of the reader. The sentence is a draft only: the player
+   * reads it, finishes it and sends it.
+   */
+  const askAboutPage = () => {
+    const draft = askFromPage(name, currentRef.current);
+    if (!draft) return;
+    if (!saveAskDraft(draft)) return;
+    // Replace, not push: the reader is a page of its own, and going back
+    // should reach the game rather than the page just read.
+    router.replace(`/games/${gameId}`);
   };
 
   if (loading) {
@@ -176,6 +194,7 @@ export default function PdfReader({
                 anchor.current = currentRef.current;
                 setZoom(value);
               }}
+              onAsk={askAboutPage}
             />
           </Box>
         </Box>

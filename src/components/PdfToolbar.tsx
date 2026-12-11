@@ -1,7 +1,20 @@
 'use client';
 
-import { Flex, IconButton, Input, Text } from '@chakra-ui/react';
-import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  Box,
+  Button,
+  Flex,
+  IconButton,
+  Input,
+  Text,
+} from '@chakra-ui/react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  MessageCircleQuestion,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { useState } from 'react';
 
 export function PdfToolbar({
@@ -10,12 +23,15 @@ export function PdfToolbar({
   zoom,
   onPage,
   onZoom,
+  onAsk,
 }: {
   current: number;
   total: number;
   zoom: number;
   onPage: (page: number) => void;
   onZoom: (zoom: number) => void;
+  /** Starts a question about the open page in the game chat. */
+  onAsk?: () => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? String(current);
@@ -83,6 +99,25 @@ export function PdfToolbar({
         >
           <ChevronRight />
         </IconButton>
+        {onAsk && (
+          <Button
+            variant="outline"
+            size="sm"
+            minH="40px"
+            ms={1}
+            px={3}
+            borderRadius="full"
+            bg="bg.panel"
+            borderColor="line.strong"
+            flexShrink={0}
+            onClick={onAsk}
+          >
+            <MessageCircleQuestion />
+            <Box as="span" display={{ base: 'none', sm: 'inline' }}>
+              Kysy tältä sivulta
+            </Box>
+          </Button>
+        )}
       </Flex>
       <Flex align="center" gap={0.5}>
         <IconButton
