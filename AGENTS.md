@@ -13,7 +13,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Finnish UI copy; keep tone clear and practical.
 - Do not use em dashes or en dashes in user-facing text.
 - Stack: Next.js 16 (App Router), React 19, Chakra UI 3, Firebase Auth.
-- Google sign-in is limited to `lauri.mukkala.fi@gmail.com` and `henna.ahlqvist@gmail.com`.
+- Google sign-in is limited to `NEXT_PUBLIC_ALLOWED_EMAILS`.
 - Auth uses the Kirjasto Firebase project. Games, chunks, and messages live in the named Firestore database `pelikaveri` in GCP project `celssi`, written only through the Admin SDK. Do not deploy rules onto the `(default)` database.
 - PDFs live in `gs://celssi-pelikaveri`. Claude uses the `AUTO_DM_ANTHROPIC_API_KEY` secret.
 - Cloud Run service `pelikaveri` in project `celssi`, region `europe-north1`. Push to `main` deploys via Cloud Build.

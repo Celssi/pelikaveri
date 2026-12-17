@@ -14,7 +14,7 @@ steps:
           --build-arg NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=$$NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET \
           --build-arg NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=$$NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID \
           --build-arg NEXT_PUBLIC_FIREBASE_APP_ID=$$NEXT_PUBLIC_FIREBASE_APP_ID \
-          --build-arg NEXT_PUBLIC_ALLOWED_EMAILS=lauri.mukkala.fi@gmail.com,henna.ahlqvist@gmail.com \
+          --build-arg NEXT_PUBLIC_ALLOWED_EMAILS=$$NEXT_PUBLIC_ALLOWED_EMAILS \
           -t $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:${_IMAGE_TAG} \
           -f Dockerfile \
           '.'
@@ -26,6 +26,7 @@ steps:
       - NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
       - NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
       - NEXT_PUBLIC_FIREBASE_APP_ID
+      - NEXT_PUBLIC_ALLOWED_EMAILS
   - name: gcr.io/cloud-builders/docker
     args:
       - push
@@ -49,7 +50,7 @@ steps:
       - '--timeout=900'
       - '--quiet'
       - '--set-env-vars=PELIKAVERI_BUCKET=celssi-pelikaveri,GOOGLE_CLOUD_PROJECT=celssi,FIREBASE_DATA_PROJECT=celssi,FIREBASE_DATA_DATABASE=pelikaveri,CLAUDE_CHAT_MODEL=claude-opus-5-5,NEXT_PUBLIC_FIREBASE_PROJECT_ID=kirjasto-celssi'
-      - '--set-secrets=ANTHROPIC_API_KEY=AUTO_DM_ANTHROPIC_API_KEY:latest'
+      - '--set-secrets=ANTHROPIC_API_KEY=AUTO_DM_ANTHROPIC_API_KEY:latest,NEXT_PUBLIC_ALLOWED_EMAILS=PELIKAVERI_ALLOWED_EMAILS:latest'
     id: Deploy
     entrypoint: gcloud
 images:
@@ -69,6 +70,8 @@ availableSecrets:
       env: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
     - versionName: projects/$_AR_PROJECT_ID/secrets/KIRJASTO_FIREBASE_APP_ID/versions/latest
       env: NEXT_PUBLIC_FIREBASE_APP_ID
+    - versionName: projects/$_AR_PROJECT_ID/secrets/PELIKAVERI_ALLOWED_EMAILS/versions/latest
+      env: NEXT_PUBLIC_ALLOWED_EMAILS
 options:
   substitutionOption: ALLOW_LOOSE
   logging: CLOUD_LOGGING_ONLY
