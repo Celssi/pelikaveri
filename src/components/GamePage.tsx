@@ -52,6 +52,16 @@ export default function GamePage({ id }: { id: string }) {
     input.setSelectionRange(input.value.length, input.value.length);
   }, [asked, game?.status]);
 
+  const applyGame = (data: {
+    game: Game;
+    messages: ChatMessage[];
+    pdfs: RulePdf[];
+  }) => {
+    setGame(data.game);
+    setMessages(data.messages);
+    setPdfs(data.pdfs);
+  };
+
   const load = async () => {
     const token = ++epoch.current;
     const data = await api<{
@@ -60,9 +70,7 @@ export default function GamePage({ id }: { id: string }) {
       pdfs: RulePdf[];
     }>(`/api/games/${id}`);
     if (token !== epoch.current) return;
-    setGame(data.game);
-    setMessages(data.messages);
-    setPdfs(data.pdfs);
+    applyGame(data);
   };
 
   useEffect(() => {
@@ -75,9 +83,7 @@ export default function GamePage({ id }: { id: string }) {
       )
         .then(data => {
           if (!active || token !== epoch.current) return;
-          setGame(data.game);
-          setMessages(data.messages);
-          setPdfs(data.pdfs);
+          applyGame(data);
           setLoadError(null);
         })
         .catch(err => {
