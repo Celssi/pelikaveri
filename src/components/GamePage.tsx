@@ -193,6 +193,19 @@ export default function GamePage({ id }: { id: string }) {
       });
   };
 
+  const newQuestion = () => {
+    epoch.current += 1;
+    void run(
+      () =>
+        api(`/api/games/${id}/messages`, {
+          method: 'POST',
+          body: JSON.stringify({ divider: true }),
+        }),
+      'Uuden kysymyksen aloitus epäonnistui',
+      setClearing
+    );
+  };
+
   const resetChat = () => {
     if (!window.confirm('Nollataanko keskustelu? Sääntökirjat säilyvät.')) {
       return;
@@ -260,6 +273,7 @@ export default function GamePage({ id }: { id: string }) {
       field={field}
       onText={setText}
       onAsk={question => void ask(question)}
+      onNewQuestion={newQuestion}
       onReset={resetChat}
       onRulesOpen={setRulesOpen}
       onDismissAsked={() => setAsked(false)}

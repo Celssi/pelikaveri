@@ -1,7 +1,7 @@
 'use client';
 
 import { Box, CloseButton, Container } from '@chakra-ui/react';
-import { RotateCcw } from 'lucide-react';
+import { MessageCirclePlus, RotateCcw } from 'lucide-react';
 import type { RefObject } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { GameIcon } from '@/components/GameIcon';
@@ -36,6 +36,7 @@ export function GamePlay({
   field,
   onText,
   onAsk,
+  onNewQuestion,
   onReset,
   onRulesOpen,
   onDismissAsked,
@@ -63,6 +64,7 @@ export function GamePlay({
   field: RefObject<HTMLTextAreaElement | null>;
   onText: (value: string) => void;
   onAsk: (asked?: string) => void;
+  onNewQuestion: () => void;
   onReset: () => void;
   onRulesOpen: (open: boolean) => void;
   onDismissAsked: () => void;
@@ -90,6 +92,13 @@ export function GamePlay({
         <RulesButton count={pdfs.length} onOpen={() => onRulesOpen(true)} />
       }
       menuItems={[
+        {
+          value: 'new-question',
+          label: 'Uusi kysymys',
+          icon: <MessageCirclePlus />,
+          disabled: messages.length === 0 || busy || clearing,
+          onSelect: onNewQuestion,
+        },
         {
           value: 'reset',
           label: 'Nollaa keskustelu',

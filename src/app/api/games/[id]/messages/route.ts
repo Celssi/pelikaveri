@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
 import { answerQuestion } from '@/lib/answer';
 import { claudeConfigured } from '@/lib/claude';
+import { historyForModel } from '@/lib/historyForModel';
 import { addMessage, clearMessages, getGame, listMessages } from '@/lib/games';
 
 export const maxDuration = 300;
@@ -32,12 +33,6 @@ export async function POST(
   if (!game) {
     return NextResponse.json({ error: 'Peliä ei löydy' }, { status: 404 });
   }
-  if (game.status !== 'ready') {
-    return NextResponse.json(
-      { error: 'Säännöt eivät ole vielä valmiit.' },
-      { status: 409 }
-    );
-  }
 
   let body: unknown;
   try {
@@ -45,6 +40,28 @@ export async function POST(
   } catch {
     return NextResponse.json({ error: 'Virheellinen pyyntö' }, { status: 400 });
   }
+
+  const wantsDivider =
+    body &&
+    typeof body === 'object' &&
+    'divider' in body &&
+    (body as { divider: unknown }).divider === true;
+  if (wantsDivider) {
+    await addMessage(id, {
+      speaker: 'user',
+      text: 'Uusi kysymys',
+      kind: 'divider',
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (game.status !== 'ready') {
+    return NextResponse.json(
+      { error: 'Säännöt eivät ole vielä valmiit.' },
+      { status: 409 }
+    );
+  }
+
   const text =
     body && typeof body === 'object' && 'text' in body
       ? String((body as { text: unknown }).text ?? '').trim()
@@ -62,7 +79,7 @@ export async function POST(
     );
   }
 
-  const history = await listMessages(id);
+  const history = historyForModel(await listMessages(id));
   await addMessage(id, {
     speaker: 'user',
     text,
@@ -72,10 +89,7 @@ export async function POST(
     const answer = await answerQuestion({
       gameId: id,
       gameName: game.name,
-      history: history.map(message => ({
-        speaker: message.speaker,
-        text: message.text,
-      })),
+      history,
       question: text,
     });
     await addMessage(id, { speaker: 'assistant', ...answer });

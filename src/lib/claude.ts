@@ -1,6 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { ScoredChunk } from '@/lib/retrieve';
 import { parseSearchTerms } from '@/lib/searchTerms';
+import { historyForModel } from '@/lib/historyForModel';
+
+export { historyForModel } from '@/lib/historyForModel';
 
 const SYSTEM = `Olet Pelikaveri. Vastaat lautapelin sääntökysymyksiin suomeksi, selkeästi ja käytännöllisesti.
 Käytä vain annettuja sääntöotteita ja aiempaa keskustelua. Jos otteet eivät kata kysymystä, sano se suoraan.
@@ -16,9 +19,13 @@ Mainitse kirjan nimi ja sivu aina, kun nojaat sääntöön, täsmälleen muodoss
 Älä käytä ajatusviivaa tai en-viivaa.`;
 
 function conversation(
-  history: { speaker: 'user' | 'assistant'; text: string }[]
+  history: {
+    kind?: 'message' | 'divider';
+    speaker: 'user' | 'assistant';
+    text: string;
+  }[]
 ) {
-  return history.slice(-12).map(message => ({
+  return historyForModel(history).map(message => ({
     role: message.speaker,
     content: message.text.slice(0, 2000),
   }));
