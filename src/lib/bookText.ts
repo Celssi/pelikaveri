@@ -1,5 +1,5 @@
 /**
- * Turns stored rule chunks back into whole pages, so Claude can read the full
+ * Turns stored rule chunks back into whole pages, so Gemini can read the full
  * rule books instead of search excerpts, and finds the pages an answer cites.
  */
 
@@ -33,7 +33,7 @@ export function splitByRole<T extends Chunk>(chunks: T[], books: Book[]) {
 export type BookPage = { source: string; page: number; text: string };
 
 /**
- * Rule text up to this size goes to Claude in full. Rule books run about 2.7
+ * Rule text up to this size goes to Gemini in full. Rule books run about 2.7
  * characters a token, so this is roughly 100 000 tokens: a first question
  * costs well under a dollar. Larger collections use search instead.
  */

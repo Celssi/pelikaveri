@@ -1,4 +1,4 @@
-/** Parses Claude's term list: one term per line, without list markers. */
+/** Parses Gemini's term list: one term per line, without list markers. */
 export function parseSearchTerms(text: string) {
   const terms = text
     .split('\n')

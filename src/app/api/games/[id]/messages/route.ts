@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAllowedUser } from '@/lib/apiAuth';
 import { answerQuestion } from '@/lib/answer';
-import { claudeConfigured } from '@/lib/claude';
+import { geminiConfigured } from '@/lib/gemini';
 import { addMessage, clearMessages, getGame, listMessages } from '@/lib/games';
 
 export const maxDuration = 300;
@@ -55,9 +55,9 @@ export async function POST(
       { status: 400 }
     );
   }
-  if (!claudeConfigured()) {
+  if (!geminiConfigured()) {
     return NextResponse.json(
-      { error: 'Claude ei ole käytössä.' },
+      { error: 'Gemini ei ole käytössä.' },
       { status: 503 }
     );
   }

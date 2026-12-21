@@ -10,7 +10,7 @@ import {
   answerFromBooks,
   answerRulesQuestion,
   searchTermsFor,
-} from '@/lib/claude';
+} from '@/lib/gemini';
 import { listChunks, listPdfs, type RuleChunk } from '@/lib/games';
 import { searchChunks } from '@/lib/retrieve';
 
@@ -27,7 +27,7 @@ async function answerFromSearch(
   history: Turn[],
   question: string
 ): Promise<RulesAnswer> {
-  // Search terms let a Finnish question find English rule text. If Claude
+  // Search terms let a Finnish question find English rule text. If Gemini
   // cannot give them, the question's own words are still searched.
   const terms = await searchTermsFor({ gameName, history, question }).catch(
     () => []
@@ -51,7 +51,7 @@ async function answerFromSearch(
 }
 
 /**
- * Answers a rules question. Books that fit go to Claude whole, so no rule is
+ * Answers a rules question. Books that fit go to Gemini whole, so no rule is
  * missed by search; larger collections, or a failed whole-book request, use
  * search excerpts instead.
  */
@@ -69,7 +69,7 @@ async function expansionExcerpts(
 
 /**
  * Answers a rules question from the base rules and the expansions switched
- * on for this game. Books that fit go to Claude whole, so no rule is missed
+ * on for this game. Books that fit go to Gemini whole, so no rule is missed
  * by search: base rules first, then whole expansions, or excerpts of
  * expansions too large to add. When even the base rules are too large, or
  * a whole-book request fails, search excerpts are used instead.

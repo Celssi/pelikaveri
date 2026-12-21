@@ -1,5 +1,5 @@
 # Cloud Build for Cloud Run. Firebase client secrets are shared with Kirjasto.
-# Claude uses the auto-dm Anthropic secret.
+# Gemini runs on Vertex AI in project celssi, location eu.
 
 steps:
   - name: gcr.io/cloud-builders/docker
@@ -49,8 +49,8 @@ steps:
       - '--min-instances=0'
       - '--timeout=900'
       - '--quiet'
-      - '--set-env-vars=PELIKAVERI_BUCKET=celssi-pelikaveri,GOOGLE_CLOUD_PROJECT=celssi,FIREBASE_DATA_PROJECT=celssi,FIREBASE_DATA_DATABASE=pelikaveri,CLAUDE_CHAT_MODEL=claude-opus-5-5,NEXT_PUBLIC_FIREBASE_PROJECT_ID=kirjasto-celssi'
-      - '--set-secrets=ANTHROPIC_API_KEY=AUTO_DM_ANTHROPIC_API_KEY:latest,NEXT_PUBLIC_ALLOWED_EMAILS=PELIKAVERI_ALLOWED_EMAILS:latest'
+      - '--set-env-vars=PELIKAVERI_BUCKET=celssi-pelikaveri,GOOGLE_CLOUD_PROJECT=celssi,GOOGLE_CLOUD_GEMINI_LOCATION=eu,GEMINI_CHAT_MODEL=gemini-4-argon,FIREBASE_DATA_PROJECT=celssi,FIREBASE_DATA_DATABASE=pelikaveri,NEXT_PUBLIC_FIREBASE_PROJECT_ID=kirjasto-celssi'
+      - '--set-secrets=NEXT_PUBLIC_ALLOWED_EMAILS=PELIKAVERI_ALLOWED_EMAILS:latest'
     id: Deploy
     entrypoint: gcloud
 images:

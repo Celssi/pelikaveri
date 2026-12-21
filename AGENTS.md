@@ -15,7 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Stack: Next.js 16 (App Router), React 19, Chakra UI 3, Firebase Auth.
 - Google sign-in is limited to `NEXT_PUBLIC_ALLOWED_EMAILS`.
 - Auth uses the Kirjasto Firebase project. Games, chunks, and messages live in the named Firestore database `pelikaveri` in GCP project `celssi`, written only through the Admin SDK. Do not deploy rules onto the `(default)` database.
-- PDFs live in `gs://celssi-pelikaveri`. Claude uses the `AUTO_DM_ANTHROPIC_API_KEY` secret.
+- PDFs live in `gs://celssi-pelikaveri`. Gemini (`gemini-4-argon`) runs on Vertex AI in project `celssi`, location `eu`.
 - Cloud Run service `pelikaveri` in project `celssi`, region `europe-north1`. Push to `main` deploys via Cloud Build.
 - Do not commit or push unless the user explicitly asks.
 - Never commit secrets, `.env`, or credentials.

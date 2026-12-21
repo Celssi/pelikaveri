@@ -14,12 +14,12 @@
     "doctor": "react-doctor"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.71.0",
     "@chakra-ui/react": "^3.38.0",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
     "@google-cloud/firestore": "^9.4.1",
     "@google-cloud/storage": "^7.17.3",
+    "@google/genai": "^2.32.0",
     "@napi-rs/canvas": "^1.1.1",
     "firebase": "^13.2.0",
     "firebase-admin": "^14.5.0",

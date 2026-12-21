@@ -57,7 +57,7 @@ function inline(text: string): ReactNode[] {
   return nodes;
 }
 
-/** Renders the small Markdown subset Claude tends to use, without HTML. */
+/** Renders the small Markdown subset Gemini tends to use, without HTML. */
 export function RichText({ text }: { text: string }) {
   return (
     <Box display="flex" flexDirection="column" gap={3} lineHeight="tall">

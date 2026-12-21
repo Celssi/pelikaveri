@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import type { ScoredChunk } from '@/lib/retrieve';
 import { parseSearchTerms } from '@/lib/searchTerms';
 
@@ -15,30 +15,33 @@ Ota huomioon myös poikkeukset, määritelmät ja tarkennukset muualta kirjoista
 Mainitse kirjan nimi ja sivu aina, kun nojaat sääntöön, täsmälleen muodossa Kirjan nimi s. 12. Käytä kirjan nimenä book-tagin name-arvoa ja sivuna page-tagin numeroa.
 Älä käytä ajatusviivaa tai en-viivaa.`;
 
+const MODEL = process.env.GEMINI_CHAT_MODEL || 'gemini-4-argon';
+
+function geminiClient() {
+  return new GoogleGenAI({
+    enterprise: true,
+    project: process.env.GOOGLE_CLOUD_PROJECT || 'celssi',
+    location: process.env.GOOGLE_CLOUD_GEMINI_LOCATION || 'eu',
+  });
+}
+
 function conversation(
   history: { speaker: 'user' | 'assistant'; text: string }[]
 ) {
   return history.slice(-12).map(message => ({
-    role: message.speaker,
-    content: message.text.slice(0, 2000),
+    role: message.speaker === 'assistant' ? 'model' : 'user',
+    parts: [{ text: message.text.slice(0, 2000) }],
   }));
 }
 
-function answerText(response: Anthropic.Message, fallback: string) {
-  if (response.stop_reason === 'refusal') {
-    return 'En pysty vastaamaan tähän kysymykseen.';
-  }
-  const text = response.content
-    .filter(block => block.type === 'text')
-    .map(block => block.text)
-    .join('\n')
-    .trim();
-  return text || fallback;
+function answerText(text: string | undefined, fallback: string) {
+  const trimmed = text?.trim() ?? '';
+  return trimmed || fallback;
 }
 
 /**
- * Answers with the game's whole rule books in the prompt. The books are a
- * cached prefix, so later questions within the hour read them cheaply.
+ * Answers with the game's whole rule books in the prompt. Vertex keeps an
+ * implicit cache of a repeated prefix, so later questions reuse the books.
  */
 export async function answerFromBooks(input: {
   gameName: string;
@@ -51,43 +54,34 @@ export async function answerFromBooks(input: {
   history: { speaker: 'user' | 'assistant'; text: string }[];
   question: string;
 }) {
-  const client = new Anthropic();
-  const system: Anthropic.TextBlockParam[] = [
-    { type: 'text', text: BOOKS_SYSTEM },
-    {
-      type: 'text',
-      text: input.library,
-      cache_control: { type: 'ephemeral', ttl: '1h' },
-    },
-  ];
-  if (input.expansions) {
-    system.push({
-      type: 'text',
-      text: input.expansions,
-      cache_control: { type: 'ephemeral', ttl: '1h' },
-    });
-  }
   const excerpts = (input.excerpts ?? [])
     .map(chunk => `[${chunk.source} s. ${chunk.page}]\n${chunk.text}`)
     .join('\n\n');
-  const response = await client.messages.create({
-    model: process.env.CLAUDE_CHAT_MODEL || 'claude-opus-5-5',
-    // Thinking shares this limit, so leave room for a full answer.
-    max_tokens: 16000,
-    system,
-    messages: [
+  const books = [input.library, input.expansions].filter(Boolean).join('\n\n');
+  const response = await geminiClient().models.generateContent({
+    model: MODEL,
+    contents: [
       ...conversation(input.history),
       {
         role: 'user',
-        content: `Peli: ${input.gameName}\n\n${excerpts ? `Lisäosien otteet:\n${excerpts}\n\n` : ''}Kysymys:\n${input.question}`,
+        parts: [
+          {
+            text: `Peli: ${input.gameName}\n\n${excerpts ? `Lisäosien otteet:\n${excerpts}\n\n` : ''}Kysymys:\n${input.question}`,
+          },
+        ],
       },
     ],
+    config: {
+      systemInstruction: `${BOOKS_SYSTEM}\n\n${books}`,
+      maxOutputTokens: 16000,
+      thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+    },
   });
-  return answerText(response, 'En saanut vastausta säännöistä.');
+  return answerText(response.text, 'En saanut vastausta säännöistä.');
 }
 
-export function claudeConfigured() {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+export function geminiConfigured() {
+  return true;
 }
 
 const TERMS_SYSTEM = `You turn a board game rules question into search terms for finding the right passages in the game's rulebooks. The rulebooks may be written in English or Finnish, whatever language the question is in.
@@ -104,7 +98,6 @@ export async function searchTermsFor(input: {
   history: { speaker: 'user' | 'assistant'; text: string }[];
   question: string;
 }) {
-  const client = new Anthropic();
   const recent = input.history
     .slice(-4)
     .map(
@@ -112,29 +105,16 @@ export async function searchTermsFor(input: {
         `${message.speaker === 'user' ? 'Kysyjä' : 'Pelikaveri'}: ${message.text.slice(0, 400)}`
     )
     .join('\n');
-  const params = {
-    model: process.env.CLAUDE_CHAT_MODEL || 'claude-opus-5-5',
-    max_tokens: 2000,
-    system: TERMS_SYSTEM,
-    // Finding search terms is light work, so keep thinking short and quick.
-    // The installed SDK predates `output_config` in its types; the API takes it.
-    output_config: { effort: 'low' },
-    messages: [
-      {
-        role: 'user' as const,
-        content: `Peli: ${input.gameName}\n\nAiempi keskustelu:\n${recent || '(ei)'}\n\nKysymys:\n${input.question}`,
-      },
-    ],
-  };
-  const response = await client.messages.create(
-    params as Anthropic.MessageCreateParamsNonStreaming
-  );
-  if (response.stop_reason === 'refusal') return [];
-  const text = response.content
-    .filter(block => block.type === 'text')
-    .map(block => block.text)
-    .join('\n');
-  return parseSearchTerms(text);
+  const response = await geminiClient().models.generateContent({
+    model: MODEL,
+    contents: `Peli: ${input.gameName}\n\nAiempi keskustelu:\n${recent || '(ei)'}\n\nKysymys:\n${input.question}`,
+    config: {
+      systemInstruction: TERMS_SYSTEM,
+      maxOutputTokens: 2000,
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+    },
+  });
+  return parseSearchTerms(response.text ?? '');
 }
 
 export async function answerRulesQuestion(input: {
@@ -143,24 +123,29 @@ export async function answerRulesQuestion(input: {
   question: string;
   excerpts: ScoredChunk[];
 }) {
-  const client = new Anthropic();
   const excerpts = input.excerpts
     .map(
       chunk => `[${chunk.source || 'Säännöt'} s. ${chunk.page}]\n${chunk.text}`
     )
     .join('\n\n');
-  const response = await client.messages.create({
-    model: process.env.CLAUDE_CHAT_MODEL || 'claude-opus-5-5',
-    // Thinking shares this limit, so leave room for a full answer.
-    max_tokens: 16000,
-    system: SYSTEM,
-    messages: [
+  const response = await geminiClient().models.generateContent({
+    model: MODEL,
+    contents: [
       ...conversation(input.history),
       {
         role: 'user',
-        content: `Peli: ${input.gameName}\n\nSääntöotteet:\n${excerpts || '(ei osumia)'}\n\nKysymys:\n${input.question}`,
+        parts: [
+          {
+            text: `Peli: ${input.gameName}\n\nSääntöotteet:\n${excerpts || '(ei osumia)'}\n\nKysymys:\n${input.question}`,
+          },
+        ],
       },
     ],
+    config: {
+      systemInstruction: SYSTEM,
+      maxOutputTokens: 16000,
+      thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+    },
   });
-  return answerText(response, 'En saanut vastausta sääntöotteista.');
+  return answerText(response.text, 'En saanut vastausta sääntöotteista.');
 }

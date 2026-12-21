@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { claudeConfigured } from '@/lib/claude';
+import { geminiConfigured } from '@/lib/gemini';
 
 export async function GET() {
-  return NextResponse.json({ ok: true, claude: claudeConfigured() });
+  return NextResponse.json({ ok: true, gemini: geminiConfigured() });
 }
