@@ -63,7 +63,7 @@ steps:
       - '--min-instances=0'
       - '--timeout=900'
       - '--quiet'
-      - '--set-env-vars=PELIKAVERI_BUCKET=celssi-pelikaveri,GOOGLE_CLOUD_PROJECT=celssi,GOOGLE_CLOUD_GEMINI_LOCATION=eu,GEMINI_CHAT_MODEL=gemini-4-argon,FIREBASE_DATA_PROJECT=celssi,FIREBASE_DATA_DATABASE=pelikaveri,NEXT_PUBLIC_FIREBASE_PROJECT_ID=kirjasto-celssi'
+      - '--set-env-vars=PELIKAVERI_BUCKET=celssi-pelikaveri,GOOGLE_CLOUD_PROJECT=celssi,GOOGLE_CLOUD_GEMINI_LOCATION=eu,GEMINI_CHAT_MODEL=gemini-4-argon,GEMINI_TERMS_MODEL=gemini-3.8-flash,FIREBASE_DATA_PROJECT=celssi,FIREBASE_DATA_DATABASE=pelikaveri,NEXT_PUBLIC_FIREBASE_PROJECT_ID=kirjasto-celssi'
       - '--set-secrets=NEXT_PUBLIC_ALLOWED_EMAILS=PELIKAVERI_ALLOWED_EMAILS:latest'
     id: Deploy
     entrypoint: gcloud

@@ -1,6 +1,7 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import type { ScoredChunk } from '@/lib/retrieve';
 import { parseSearchTerms } from '@/lib/searchTerms';
+import { withGeminiRetry } from '@/lib/geminiRetry';
 
 const SYSTEM = `Olet Pelikaveri. Vastaat lautapelin sääntökysymyksiin suomeksi, selkeästi ja käytännöllisesti.
 Käytä vain annettuja sääntöotteita ja aiempaa keskustelua. Jos otteet eivät kata kysymystä, sano se suoraan.
@@ -16,6 +17,7 @@ Mainitse kirjan nimi ja sivu aina, kun nojaat sääntöön, täsmälleen muodoss
 Älä käytä ajatusviivaa tai en-viivaa.`;
 
 const MODEL = process.env.GEMINI_CHAT_MODEL || 'gemini-4-argon';
+const TERMS_MODEL = process.env.GEMINI_TERMS_MODEL || 'gemini-3.8-flash';
 
 function geminiClient() {
   return new GoogleGenAI({
@@ -58,25 +60,27 @@ export async function answerFromBooks(input: {
     .map(chunk => `[${chunk.source} s. ${chunk.page}]\n${chunk.text}`)
     .join('\n\n');
   const books = [input.library, input.expansions].filter(Boolean).join('\n\n');
-  const response = await geminiClient().models.generateContent({
-    model: MODEL,
-    contents: [
-      ...conversation(input.history),
-      {
-        role: 'user',
-        parts: [
-          {
-            text: `Peli: ${input.gameName}\n\n${excerpts ? `Lisäosien otteet:\n${excerpts}\n\n` : ''}Kysymys:\n${input.question}`,
-          },
-        ],
+  const response = await withGeminiRetry(() =>
+    geminiClient().models.generateContent({
+      model: MODEL,
+      contents: [
+        ...conversation(input.history),
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `Peli: ${input.gameName}\n\n${excerpts ? `Lisäosien otteet:\n${excerpts}\n\n` : ''}Kysymys:\n${input.question}`,
+            },
+          ],
+        },
+      ],
+      config: {
+        systemInstruction: `${BOOKS_SYSTEM}\n\n${books}`,
+        maxOutputTokens: 16000,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
       },
-    ],
-    config: {
-      systemInstruction: `${BOOKS_SYSTEM}\n\n${books}`,
-      maxOutputTokens: 16000,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
-    },
-  });
+    })
+  );
   return answerText(response.text, 'En saanut vastausta säännöistä.');
 }
 
@@ -105,15 +109,17 @@ export async function searchTermsFor(input: {
         `${message.speaker === 'user' ? 'Kysyjä' : 'Pelikaveri'}: ${message.text.slice(0, 400)}`
     )
     .join('\n');
-  const response = await geminiClient().models.generateContent({
-    model: MODEL,
-    contents: `Peli: ${input.gameName}\n\nAiempi keskustelu:\n${recent || '(ei)'}\n\nKysymys:\n${input.question}`,
-    config: {
-      systemInstruction: TERMS_SYSTEM,
-      maxOutputTokens: 2000,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-    },
-  });
+  const response = await withGeminiRetry(() =>
+    geminiClient().models.generateContent({
+      model: TERMS_MODEL,
+      contents: `Peli: ${input.gameName}\n\nAiempi keskustelu:\n${recent || '(ei)'}\n\nKysymys:\n${input.question}`,
+      config: {
+        systemInstruction: TERMS_SYSTEM,
+        maxOutputTokens: 2000,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
+    })
+  );
   return parseSearchTerms(response.text ?? '');
 }
 
@@ -128,24 +134,26 @@ export async function answerRulesQuestion(input: {
       chunk => `[${chunk.source || 'Säännöt'} s. ${chunk.page}]\n${chunk.text}`
     )
     .join('\n\n');
-  const response = await geminiClient().models.generateContent({
-    model: MODEL,
-    contents: [
-      ...conversation(input.history),
-      {
-        role: 'user',
-        parts: [
-          {
-            text: `Peli: ${input.gameName}\n\nSääntöotteet:\n${excerpts || '(ei osumia)'}\n\nKysymys:\n${input.question}`,
-          },
-        ],
+  const response = await withGeminiRetry(() =>
+    geminiClient().models.generateContent({
+      model: MODEL,
+      contents: [
+        ...conversation(input.history),
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `Peli: ${input.gameName}\n\nSääntöotteet:\n${excerpts || '(ei osumia)'}\n\nKysymys:\n${input.question}`,
+            },
+          ],
+        },
+      ],
+      config: {
+        systemInstruction: SYSTEM,
+        maxOutputTokens: 16000,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
       },
-    ],
-    config: {
-      systemInstruction: SYSTEM,
-      maxOutputTokens: 16000,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
-    },
-  });
+    })
+  );
   return answerText(response.text, 'En saanut vastausta sääntöotteista.');
 }
