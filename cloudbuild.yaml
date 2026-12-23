@@ -8,6 +8,8 @@ steps:
       - -c
       - |
         set -euo pipefail
+        apt-get update
+        apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fin
         npm ci --no-audit --no-fund
         npm run check
     id: Check
