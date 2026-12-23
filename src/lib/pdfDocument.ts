@@ -49,14 +49,14 @@ export async function openRulePdf(
   pdfId: string,
   token: string
 ): Promise<PDFDocumentLoadingTask> {
-  const module = await loadPdfJs();
+  const pdfjs = await loadPdfJs();
   const url = `/api/games/${gameId}/pdfs/${pdfId}`;
   const first = await fetchRange(url, token, 0, CHUNK);
   if (!Number.isFinite(first.total) || first.total <= 0) {
     throw new Error('Sääntökirjan koko puuttuu');
   }
 
-  class RangeTransport extends module.PDFDataRangeTransport {
+  class RangeTransport extends pdfjs.PDFDataRangeTransport {
     requestDataRange(begin: number, end: number) {
       void fetchRange(url, token, begin, end)
         .then(chunk => this.onDataRange(begin, chunk.data))
@@ -65,7 +65,7 @@ export async function openRulePdf(
   }
 
   const range = new RangeTransport(first.total, first.data);
-  return module.getDocument({
+  return pdfjs.getDocument({
     range,
     disableAutoFetch: true,
     disableStream: true,

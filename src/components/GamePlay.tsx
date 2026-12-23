@@ -1,7 +1,7 @@
 'use client';
 
 import { Box, CloseButton, Container } from '@chakra-ui/react';
-import { RotateCcw } from 'lucide-react';
+import { Download, RotateCcw, Trash2 } from 'lucide-react';
 import type { RefObject } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { GameIcon } from '@/components/GameIcon';
@@ -37,6 +37,9 @@ export function GamePlay({
   onText,
   onAsk,
   onReset,
+  onExport,
+  onDelete,
+  deleting,
   onRulesOpen,
   onDismissAsked,
   onAdd,
@@ -64,6 +67,9 @@ export function GamePlay({
   onText: (value: string) => void;
   onAsk: (asked?: string) => void;
   onReset: () => void;
+  onExport: () => void;
+  onDelete: () => void;
+  deleting: boolean;
   onRulesOpen: (open: boolean) => void;
   onDismissAsked: () => void;
   onAdd: (list: File[]) => void;
@@ -91,11 +97,26 @@ export function GamePlay({
       }
       menuItems={[
         {
+          value: 'export',
+          label: 'Vie keskustelu',
+          icon: <Download />,
+          disabled: messages.length === 0,
+          onSelect: onExport,
+        },
+        {
           value: 'reset',
           label: 'Nollaa keskustelu',
           icon: <RotateCcw />,
           disabled: messages.length === 0 || busy || clearing,
           onSelect: onReset,
+        },
+        {
+          value: 'delete',
+          label: 'Poista peli',
+          icon: <Trash2 />,
+          danger: true,
+          disabled: deleting,
+          onSelect: onDelete,
         },
       ]}
     >

@@ -1,9 +1,11 @@
 'use client';
 
 import { Box, Spinner } from '@chakra-ui/react';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { chatFileName, chatMarkdown, downloadText } from '@/lib/chatMarkdown';
 import { uploadRulePdfs } from '@/lib/uploadRules';
 import { startReading } from '@/lib/readingClient';
 import { takeAskDraft } from '@/lib/askDraft';
@@ -16,6 +18,7 @@ import { type Game } from '@/lib/gameLabels';
 
 export default function GamePage({ id }: { id: string }) {
   const { user, loading } = useAuth();
+  const router = useRouter();
   const [game, setGame] = useState<Game | null>(null);
   const [pdfs, setPdfs] = useState<RulePdf[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -24,6 +27,7 @@ export default function GamePage({ id }: { id: string }) {
   const [pending, setPending] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [rulesBusy, setRulesBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -36,10 +40,13 @@ export default function GamePage({ id }: { id: string }) {
   // replaces whatever the player was writing, so the sentence they see is one
   // they can finish and send themselves.
   useEffect(() => {
-    const draft = takeAskDraft();
-    if (!draft) return;
-    setText(draft);
-    setAsked(true);
+    const timer = window.setTimeout(() => {
+      const draft = takeAskDraft();
+      if (!draft) return;
+      setText(draft);
+      setAsked(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   // The field stays out of reach while the game loads. Once it accepts
@@ -199,6 +206,28 @@ export default function GamePage({ id }: { id: string }) {
       });
   };
 
+  const exportChat = () => {
+    if (!game || messages.length === 0) return;
+    downloadText(chatFileName(game.name), chatMarkdown(game.name, messages));
+  };
+
+  const removeGame = () => {
+    const name = game?.name ?? 'peli';
+    const question = `Poistetaanko ${name}? Sääntökirjat ja keskustelu poistetaan pysyvästi.`;
+    if (!window.confirm(question)) return;
+    setDeleting(true);
+    setError(null);
+    epoch.current += 1;
+    void api(`/api/games/${id}`, { method: 'DELETE' })
+      .then(() => router.push('/'))
+      .catch(err => {
+        setError(
+          err instanceof Error ? err.message : 'Pelin poisto epäonnistui'
+        );
+        setDeleting(false);
+      });
+  };
+
   const resetChat = () => {
     if (!window.confirm('Nollataanko keskustelu? Sääntökirjat säilyvät.')) {
       return;
@@ -267,6 +296,9 @@ export default function GamePage({ id }: { id: string }) {
       onText={setText}
       onAsk={question => void ask(question)}
       onReset={resetChat}
+      onExport={exportChat}
+      onDelete={removeGame}
+      deleting={deleting}
       onRulesOpen={setRulesOpen}
       onDismissAsked={() => setAsked(false)}
       onAdd={list => void addPdfs(list)}

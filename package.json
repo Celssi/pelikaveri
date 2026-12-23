@@ -10,8 +10,11 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "oxlint .",
+    "lint:fix": "oxlint . --fix",
+    "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test src/lib/*.test.ts",
-    "doctor": "react-doctor"
+    "doctor": "react-doctor",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run doctor"
   },
   "dependencies": {
     "@chakra-ui/react": "^3.38.0",

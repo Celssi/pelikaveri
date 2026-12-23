@@ -2,8 +2,19 @@
 # Gemini runs on Vertex AI in project celssi, location eu.
 
 steps:
+  - name: node:24
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        npm ci --no-audit --no-fund
+        npm run check
+    id: Check
+    waitFor: ['-']
   - name: gcr.io/cloud-builders/docker
     entrypoint: bash
+    waitFor: ['-']
     args:
       - -c
       - |
@@ -33,6 +44,7 @@ steps:
       - >-
         $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:${_IMAGE_TAG}
     id: Push
+    waitFor: ['Build', 'Check']
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
     args:
       - run

@@ -12,7 +12,7 @@ import {
   Text,
   VStack,
 } from '@chakra-ui/react';
-import { ChevronRight, FileText, X } from 'lucide-react';
+import { ChevronRight, FileText, Trash2, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -41,8 +41,8 @@ function gameSummary(game: Game) {
   const reading = progressLabel(game.progress);
   if (game.status === 'processing') {
     return reading
-      ? `Luetaan, ${reading}. Avaa peli jatkaaksesi.`
-      : 'Sääntöjä luetaan';
+      ? `Luetaan, ${reading}. Avaa peli, niin lukeminen jatkuu.`
+      : 'Sääntöjä luetaan. Avaa peli, niin lukeminen jatkuu.';
   }
   return game.pageCount > 0
     ? `${game.pageCount} sivua sääntöjä`
@@ -57,7 +57,9 @@ export default function HomePage() {
   const [name, setName] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = async () => {
     const data = await api<{ games: Game[] }>('/api/games');
@@ -121,6 +123,23 @@ export default function HomePage() {
     }
   };
 
+  const removeGame = async (game: Game) => {
+    const question = `Poistetaanko ${game.name}? Sääntökirjat ja keskustelu poistetaan pysyvästi.`;
+    if (!window.confirm(question)) return;
+    setRemoving(game.id);
+    setDeleteError(null);
+    try {
+      await api(`/api/games/${game.id}`, { method: 'DELETE' });
+      await load();
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'Pelin poisto epäonnistui'
+      );
+    } finally {
+      setRemoving(null);
+    }
+  };
+
   return (
     <AppShell>
       <Container
@@ -139,6 +158,7 @@ export default function HomePage() {
             </Text>
             <VStack align="stretch" gap={2}>
               {loadError && <Alert status="error" title={loadError} />}
+              {deleteError && <Alert status="error" title={deleteError} />}
               {!games && !loadError && (
                 <Flex justify="center" py={8}>
                   <Spinner color="accent.emphasis" />
@@ -162,54 +182,74 @@ export default function HomePage() {
               {games?.map(game => (
                 <Flex
                   key={game.id}
-                  asChild
                   align="center"
-                  gap={3}
+                  gap={1}
                   bg="bg.panel"
                   borderWidth="1px"
                   borderColor="line"
                   borderRadius="2xl"
                   ps={3}
-                  pe={2}
-                  py={3}
+                  pe={1}
+                  py={2}
                   minH="72px"
                   transition="border-color 0.15s, background 0.15s"
                   _hover={{ borderColor: 'accent.border' }}
-                  _active={{ bg: 'accent.subtle' }}
                 >
-                  <Link href={`/games/${game.id}`}>
-                    <GameIcon
-                      gameId={game.id}
-                      version={game.iconVersion}
-                      size={48}
-                    />
-                    <Box flex="1" minW={0}>
-                      <Flex align="center" gap={2}>
-                        <Heading as="h2" size="md" lineClamp={1}>
-                          {game.name}
-                        </Heading>
-                        {game.status !== 'ready' && (
-                          <StatusChip status={game.status} />
-                        )}
-                      </Flex>
-                      <Text color="fg.muted" fontSize="sm" mt={0.5}>
-                        {gameSummary(game)}
-                      </Text>
-                      {game.error && (
-                        <Text
-                          color="fg.error"
-                          fontSize="sm"
-                          mt={1}
-                          lineClamp={2}
-                        >
-                          {game.error}
+                  <Flex
+                    asChild
+                    align="center"
+                    gap={3}
+                    flex="1"
+                    minW={0}
+                    py={1}
+                    borderRadius="xl"
+                    _active={{ bg: 'accent.subtle' }}
+                  >
+                    <Link href={`/games/${game.id}`}>
+                      <GameIcon
+                        gameId={game.id}
+                        version={game.iconVersion}
+                        size={48}
+                      />
+                      <Box flex="1" minW={0}>
+                        <Flex align="center" gap={2}>
+                          <Heading as="h2" size="md" lineClamp={1}>
+                            {game.name}
+                          </Heading>
+                          {game.status !== 'ready' && (
+                            <StatusChip status={game.status} />
+                          )}
+                        </Flex>
+                        <Text color="fg.muted" fontSize="sm" mt={0.5}>
+                          {gameSummary(game)}
                         </Text>
-                      )}
-                    </Box>
-                    <Box color="fg.subtle" flexShrink={0}>
-                      <ChevronRight size={20} />
-                    </Box>
-                  </Link>
+                        {game.error && (
+                          <Text
+                            color="fg.error"
+                            fontSize="sm"
+                            mt={1}
+                            lineClamp={2}
+                          >
+                            {game.error}
+                          </Text>
+                        )}
+                      </Box>
+                      <Box color="fg.subtle" flexShrink={0}>
+                        <ChevronRight size={20} />
+                      </Box>
+                    </Link>
+                  </Flex>
+                  <IconButton
+                    variant="ghost"
+                    size="lg"
+                    borderRadius="full"
+                    color="fg.error"
+                    aria-label={`Poista ${game.name}`}
+                    disabled={removing === game.id || busy}
+                    onClick={() => void removeGame(game)}
+                  >
+                    <Trash2 />
+                  </IconButton>
                 </Flex>
               ))}
             </VStack>

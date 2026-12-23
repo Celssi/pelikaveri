@@ -70,27 +70,20 @@ function ReadingNotice({ progress }: { progress?: ReadingProgress | null }) {
         label ? `Luetaan sääntökirjoja: ${label}` : 'Sääntökirjoja luetaan'
       }
     >
-      Pidä tämä sivu auki, niin lukeminen etenee. Jos suljet sivun, lukeminen
-      jatkuu, kun avaat pelin uudelleen.
+      Voit sulkea sivun ja palata myöhemmin. Avaa peli uudelleen, niin lukeminen
+      jatkuu siitä, mihin se jäi.
       {label && (
-        <Box
-          mt={2}
-          h="6px"
-          borderRadius="full"
-          bg="bg.wash"
-          overflow="hidden"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(share)}
-        >
-          <Box
-            h="full"
-            w={`${share}%`}
-            bg="accent.bar"
-            transition="width 0.4s"
-          />
-        </Box>
+        <progress
+          style={{
+            marginTop: 8,
+            height: 6,
+            width: '100%',
+            borderRadius: 999,
+            overflow: 'hidden',
+          }}
+          max={100}
+          value={Math.round(share)}
+        />
       )}
     </Alert>
   );

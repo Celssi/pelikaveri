@@ -2,6 +2,7 @@
 
 import {
   Box,
+  Button,
   Flex,
   Heading,
   IconButton,
@@ -13,6 +14,7 @@ import {
 import {
   ArrowLeft,
   Check,
+  Download,
   EllipsisVertical,
   LogOut,
   Monitor,
@@ -23,6 +25,7 @@ import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { usePWA } from '@/lib/usePWA';
 
 export type ShellMenuItem = {
   value: string;
@@ -90,6 +93,7 @@ export function AppShell({
   fill?: boolean;
 }) {
   const { user, signOut } = useAuth();
+  const { isInstallable, installPWA } = usePWA();
 
   const select = (value: string) => {
     if (value === 'sign-out') {
@@ -171,6 +175,23 @@ export function AppShell({
         </Box>
 
         {actions}
+
+        {isInstallable && (
+          <Button
+            size="sm"
+            variant="outline"
+            minH="40px"
+            px={3}
+            borderRadius="full"
+            bg="bg.panel"
+            borderColor="line.strong"
+            flexShrink={0}
+            onClick={() => void installPWA()}
+          >
+            <Download />
+            Asenna
+          </Button>
+        )}
 
         {user && (
           <Menu.Root

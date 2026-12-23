@@ -63,7 +63,6 @@ function RenameForm({
         onFocus={event => event.target.select()}
         aria-label="Kirjan nimi"
         maxLength={80}
-        autoFocus
         size="sm"
         borderRadius="lg"
         bg="bg.field"

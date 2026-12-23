@@ -364,6 +364,14 @@ export function cleanPdfName(name: string) {
   return cleaned || 'Säännöt';
 }
 
+/** GCS paths of a game's books, without migrating a legacy single PDF. */
+export async function listPdfPaths(gameId: string): Promise<string[]> {
+  const snap = await pdfs(gameId).get();
+  return snap.docs
+    .map((doc: QueryDocumentSnapshot) => String(doc.data().gcsPath ?? ''))
+    .filter(Boolean);
+}
+
 export async function listPdfs(gameId: string): Promise<RulePdf[]> {
   const game = await getGame(gameId);
   if (!game) return [];
@@ -473,4 +481,17 @@ export async function updatePdf(
 
 export async function deletePdfDoc(gameId: string, pdfId: string) {
   await pdfs(gameId).doc(pdfId).delete();
+}
+
+const GAME_COLLECTIONS = ['pdfs', 'chunks', 'messages', 'ingestPages'] as const;
+
+/** Removes a game and its books, chunks, messages and reading leftovers. */
+export async function deleteGame(gameId: string) {
+  const ref = games().doc(gameId);
+  const listed = await ref.listCollections();
+  const names = new Set([...GAME_COLLECTIONS, ...listed.map(col => col.id)]);
+  for (const name of names) {
+    await deleteAll(await ref.collection(name).listDocuments());
+  }
+  await ref.delete();
 }

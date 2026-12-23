@@ -28,6 +28,17 @@ export async function deletePdfFile(path: string) {
   await file(path).delete({ ignoreNotFound: true });
 }
 
+/** Removes stored PDFs, the game icon, and any other files of a game. */
+export async function deleteGameFiles(
+  gameId: string,
+  extraPaths: string[] = []
+) {
+  const prefix = `games/${gameId}/`;
+  await storage.bucket(bucketName()).deleteFiles({ prefix, force: true });
+  const leftovers = extraPaths.filter(path => path && !path.startsWith(prefix));
+  await Promise.all(leftovers.map(path => deletePdfFile(path)));
+}
+
 export async function pdfSize(path: string) {
   const [metadata] = await file(path).getMetadata();
   return Number(metadata.size ?? 0);
