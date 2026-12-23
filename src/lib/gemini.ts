@@ -2,6 +2,9 @@ import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import type { ScoredChunk } from '@/lib/retrieve';
 import { parseSearchTerms } from '@/lib/searchTerms';
 import { withGeminiRetry } from '@/lib/geminiRetry';
+import { historyForModel } from '@/lib/historyForModel';
+
+export { historyForModel } from '@/lib/historyForModel';
 
 const SYSTEM = `Olet Pelikaveri. Vastaat lautapelin sääntökysymyksiin suomeksi, selkeästi ja käytännöllisesti.
 Käytä vain annettuja sääntöotteita ja aiempaa keskustelua. Jos otteet eivät kata kysymystä, sano se suoraan.
@@ -28,9 +31,13 @@ function geminiClient() {
 }
 
 function conversation(
-  history: { speaker: 'user' | 'assistant'; text: string }[]
+  history: {
+    kind?: 'message' | 'divider';
+    speaker: 'user' | 'assistant';
+    text: string;
+  }[]
 ) {
-  return history.slice(-12).map(message => ({
+  return historyForModel(history).map(message => ({
     role: message.speaker === 'assistant' ? 'model' : 'user',
     parts: [{ text: message.text.slice(0, 2000) }],
   }));

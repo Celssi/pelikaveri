@@ -5,7 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
-import { chatFileName, chatMarkdown, downloadText } from '@/lib/chatMarkdown';
+import {
+  confirmDeleteGame,
+  confirmResetChat,
+  exportGameChat,
+} from '@/lib/gameChatActions';
 import { uploadRulePdfs } from '@/lib/uploadRules';
 import { startReading } from '@/lib/readingClient';
 import { takeAskDraft } from '@/lib/askDraft';
@@ -206,37 +210,15 @@ export default function GamePage({ id }: { id: string }) {
       });
   };
 
-  const exportChat = () => {
-    if (!game || messages.length === 0) return;
-    downloadText(chatFileName(game.name), chatMarkdown(game.name, messages));
-  };
-
-  const removeGame = () => {
-    const name = game?.name ?? 'peli';
-    const question = `Poistetaanko ${name}? Sääntökirjat ja keskustelu poistetaan pysyvästi.`;
-    if (!window.confirm(question)) return;
-    setDeleting(true);
-    setError(null);
+  const newQuestion = () => {
     epoch.current += 1;
-    void api(`/api/games/${id}`, { method: 'DELETE' })
-      .then(() => router.push('/'))
-      .catch(err => {
-        setError(
-          err instanceof Error ? err.message : 'Pelin poisto epäonnistui'
-        );
-        setDeleting(false);
-      });
-  };
-
-  const resetChat = () => {
-    if (!window.confirm('Nollataanko keskustelu? Sääntökirjat säilyvät.')) {
-      return;
-    }
-    epoch.current += 1;
-    setText('');
     void run(
-      () => api(`/api/games/${id}/messages`, { method: 'DELETE' }),
-      'Keskustelun nollaus epäonnistui',
+      () =>
+        api(`/api/games/${id}/messages`, {
+          method: 'POST',
+          body: JSON.stringify({ divider: true }),
+        }),
+      'Uuden kysymyksen aloitus epäonnistui',
       setClearing
     );
   };
@@ -295,9 +277,29 @@ export default function GamePage({ id }: { id: string }) {
       field={field}
       onText={setText}
       onAsk={question => void ask(question)}
-      onReset={resetChat}
-      onExport={exportChat}
-      onDelete={removeGame}
+      onNewQuestion={newQuestion}
+      onReset={() =>
+        confirmResetChat({
+          epoch,
+          setText,
+          run,
+          clearMessages: () =>
+            api(`/api/games/${id}/messages`, { method: 'DELETE' }),
+          setClearing,
+        })
+      }
+      onExport={() => exportGameChat(game, messages)}
+      onDelete={() =>
+        confirmDeleteGame({
+          game,
+          id,
+          epoch,
+          setDeleting,
+          setError,
+          deleteGame: () => api(`/api/games/${id}`, { method: 'DELETE' }),
+          onDeleted: () => router.push('/'),
+        })
+      }
       deleting={deleting}
       onRulesOpen={setRulesOpen}
       onDismissAsked={() => setAsked(false)}

@@ -65,6 +65,7 @@ export function publicPdf(pdf: RulePdf) {
 
 export type ChatMessage = {
   id: string;
+  kind: 'message' | 'divider';
   speaker: 'user' | 'assistant';
   text: string;
   authorEmail: string | null;
@@ -287,6 +288,7 @@ export async function listMessages(gameId: string): Promise<ChatMessage[]> {
       : [];
     return {
       id: doc.id,
+      kind: data.kind === 'divider' ? 'divider' : 'message',
       speaker: data.speaker === 'assistant' ? 'assistant' : 'user',
       text: String(data.text ?? ''),
       authorEmail:
@@ -309,6 +311,7 @@ export async function addMessage(
   message: {
     speaker: 'user' | 'assistant';
     text: string;
+    kind?: 'message' | 'divider';
     authorEmail?: string | null;
     pages?: number[];
     sources?: string[];
@@ -318,6 +321,7 @@ export async function addMessage(
   await ref.set({
     speaker: message.speaker,
     text: message.text,
+    kind: message.kind === 'divider' ? 'divider' : 'message',
     authorEmail: message.authorEmail ?? null,
     pages: message.pages ?? [],
     sources: message.sources ?? [],

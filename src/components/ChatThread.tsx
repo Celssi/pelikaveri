@@ -7,6 +7,7 @@ import { RichText } from '@/components/RichText';
 
 export type ChatMessage = {
   id: string;
+  kind?: 'message' | 'divider';
   speaker: 'user' | 'assistant';
   text: string;
   pages: number[];
@@ -57,6 +58,23 @@ function UserBubble({ text }: { text: string }) {
         {text}
       </Text>
     </Box>
+  );
+}
+
+function ThreadDivider({ text }: { text: string }) {
+  return (
+    <Flex align="center" gap={3} py={1}>
+      <Box as="hr" flex="1" borderWidth={0} h="1px" bg="line" />
+      <Text
+        fontSize="xs"
+        fontWeight="semibold"
+        color="fg.muted"
+        whiteSpace="nowrap"
+      >
+        {text}
+      </Text>
+      <Box as="hr" flex="1" borderWidth={0} h="1px" bg="line" />
+    </Flex>
   );
 }
 
@@ -152,9 +170,12 @@ export function ChatThread({
   onExample: (question: string) => void;
 }) {
   // The server saves the question before answering, so a poll may already
-  // have brought it back while we wait.
+  // have brought it back while we wait. Dividers are not turns.
   const last = messages[messages.length - 1];
-  const echoed = last?.speaker === 'user' && last.text === pending;
+  const echoed =
+    last?.kind !== 'divider' &&
+    last?.speaker === 'user' &&
+    last.text === pending;
 
   if (messages.length === 0 && !pending) {
     return (
@@ -210,7 +231,9 @@ export function ChatThread({
   return (
     <Flex direction="column" gap={5}>
       {messages.map(message =>
-        message.speaker === 'user' ? (
+        message.kind === 'divider' ? (
+          <ThreadDivider key={message.id} text={message.text} />
+        ) : message.speaker === 'user' ? (
           <UserBubble key={message.id} text={message.text} />
         ) : (
           <AssistantAnswer
